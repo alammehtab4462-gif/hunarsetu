@@ -57,7 +57,7 @@
 </head>
 <body>
   <div class="app-shell" id="app">
-    <!-- Top Header (hidden on Reels tab for full-screen feel) -->
+    <!-- Top Header -->
     <header id="mainHeader" class="bg-white border-b border-slate-200 px-4 pt-3 pb-2.5 z-20 shrink-0">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
@@ -113,7 +113,7 @@
 
     <!-- Modal Overlay -->
     <div id="modalOverlay" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div id="modalContent" class="bg-white w-full max-w-[440px] rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl max-h-[85dvh] overflow-y-auto"></div>
+      <div id="modalContent" class="bg-white w-full max-w-[440px] rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl max-h-[88dvh] overflow-y-auto"></div>
     </div>
 
     <!-- Toast Notification -->
@@ -125,9 +125,21 @@
 
   <script>
     // App State
+    const defaultUser = {
+      name: 'Mehtab Alam',
+      phone: '+91 98390 00000',
+      role: 'Karigar',
+      skill: 'Plumber',
+      area: 'Kalyanpur',
+      rate: '₹300 visit',
+      kycStatus: 'pending', // 'pending', 'submitted', 'verified'
+      idDocName: '',
+      selfieName: ''
+    };
+
     const state = {
       activeTab: 'home',
-      mode: 'customer', // 'customer' or 'karigar'
+      mode: 'customer',
       selectedArea: 'All',
       selectedCategory: 'All',
       womenOnlyFilter: false,
@@ -138,10 +150,21 @@
       userIdVerified: true,
       walletBalance: 60,
       monthlyPassActive: false,
+      merchantUpi: 'hunarsetu@upi',
+      merchantBank: 'State Bank of India (A/C ending 4421)',
+      user: { ...defaultUser },
+      selectedMediaUrl: '',
+      selectedMediaType: '', // 'video' or 'image'
+      selectedMediaName: '',
+      kycIdPreview: '',
+      kycSelfiePreview: '',
       likedReels: {},
       savedReels: {},
       pausedReels: {},
       reportedIds: {},
+      payments: [
+        { id: 'pay-1', title: 'Welcome Bonus', amount: '₹60', utr: 'BONUS001', status: 'Success', date: 'Aaj' }
+      ],
       bookings: [
         {
           id: 'bk-1',
@@ -663,6 +686,38 @@
       ]
     };
 
+    // Persistence (localStorage)
+    function saveLocal() {
+      try {
+        localStorage.setItem('hunarsetu_v2', JSON.stringify({
+          user: state.user,
+          walletBalance: state.walletBalance,
+          monthlyPassActive: state.monthlyPassActive,
+          merchantUpi: state.merchantUpi,
+          merchantBank: state.merchantBank,
+          bookings: state.bookings,
+          payments: state.payments,
+          privacyNumberHidden: state.privacyNumberHidden
+        }));
+      } catch (e) {}
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem('hunarsetu_v2');
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (d.user) state.user = { ...defaultUser, ...d.user };
+        if (typeof d.walletBalance === 'number') state.walletBalance = d.walletBalance;
+        if (typeof d.monthlyPassActive === 'boolean') state.monthlyPassActive = d.monthlyPassActive;
+        if (d.merchantUpi) state.merchantUpi = d.merchantUpi;
+        if (d.merchantBank) state.merchantBank = d.merchantBank;
+        if (Array.isArray(d.bookings)) state.bookings = d.bookings;
+        if (Array.isArray(d.payments)) state.payments = d.payments;
+        if (typeof d.privacyNumberHidden === 'boolean') state.privacyNumberHidden = d.privacyNumberHidden;
+      } catch (e) {}
+    }
+
     // Helpers
     function showToast(msg) {
       const toast = document.getElementById('toast');
@@ -765,6 +820,96 @@
       });
     }
 
+    // Create / Edit ID Modal
+    function openRegisterModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-900">Nayi ID Banayein / Edit Karein</h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <form id="registerForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Aap kaun hain?</label>
+            <select id="regRole" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              <option value="Karigar" ${state.user.role === 'Karigar' ? 'selected' : ''}>Karigar / Helper</option>
+              <option value="Grahak" ${state.user.role === 'Grahak' ? 'selected' : ''}>Grahak (Kaam Karwane Wale)</option>
+              <option value="Factory" ${state.user.role === 'Factory' ? 'selected' : ''}>Factory / Contractor</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Poora Naam</label>
+            <input id="regName" type="text" required value="${state.user.name}" placeholder="Apna naam likhein" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mobile Number</label>
+            <input id="regPhone" type="tel" required value="${state.user.phone}" placeholder="+91 98XXXXXXXX" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kaam / Category</label>
+              <select id="regSkill" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                ${state.categories.filter(c => c.id !== 'All').map(c => `<option value="${c.id}" ${state.user.skill === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ilaka</label>
+              <select id="regArea" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                ${state.areas.filter(a => a !== 'All').map(a => `<option value="${a}" ${state.user.area === a ? 'selected' : ''}>${a}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Aapka Rate (Jaise ₹300 visit / ₹700 din)</label>
+            <input id="regRate" type="text" value="${state.user.rate}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-orange-600 text-white font-bold text-sm hover:bg-orange-700">
+            ID Save Karein ✓
+          </button>
+        </form>
+      `);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('registerForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.user.role = document.getElementById('regRole').value;
+        state.user.name = document.getElementById('regName').value.trim();
+        state.user.phone = document.getElementById('regPhone').value.trim();
+        state.user.skill = document.getElementById('regSkill').value;
+        state.user.area = document.getElementById('regArea').value;
+        state.user.rate = document.getElementById('regRate').value.trim() || '₹300 visit';
+
+        if (state.user.role === 'Karigar') {
+          const existing = state.karigars.find(x => x.id === 'k-me');
+          const profileObj = {
+            id: 'k-me',
+            name: state.user.name,
+            gender: 'male',
+            skill: state.user.skill,
+            area: state.user.area,
+            distance: '0.5 km',
+            exp: 'Verified Member',
+            rating: '5.0',
+            reviews: 1,
+            rate: state.user.rate,
+            phone: state.user.phone,
+            numberProtected: state.privacyNumberHidden,
+            womenOnlyCustomers: false,
+            verified: state.user.kycStatus !== 'pending',
+            kycLevel: state.user.kycStatus === 'verified' ? 'ID + Selfie Verified' : 'ID Submitted',
+            available: state.karigarAvailable,
+            bio: `${state.user.skill} ka kaam — ${state.user.area} mein uplabdh.`,
+            color: 'from-orange-500 to-amber-600'
+          };
+          if (existing) Object.assign(existing, profileObj);
+          else state.karigars.unshift(profileObj);
+        }
+
+        saveLocal();
+        closeModal();
+        showToast(`${state.user.name} ki ID save ho gayi aur Home list mein jud gayi!`);
+        render();
+      });
+    }
+
     // Report Fake ID Modal
     function openReportModal(itemId, itemName) {
       openModal(`
@@ -800,32 +945,147 @@
       });
     }
 
-    // KYC / ID Verification Modal
+    // Real KYC / ID + Selfie Upload Modal
     function openKycModal() {
       openModal(`
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-base font-bold text-slate-900">3-Step Sakht ID Verification</h3>
+          <h3 class="text-base font-bold text-slate-900">ID + Selfie Verification Karein</h3>
           <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
         </div>
-        <div class="space-y-2.5 text-xs">
-          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
-            <span><b>1. Mobile OTP Check</b><br><span class="text-slate-600">Ek SIM par sirf ek hi account banega</span></span>
-            <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Done ✓</span>
+        <form id="kycUploadForm" class="space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <label class="block font-bold text-slate-800 mb-1.5">1. Aadhaar / Govt ID ki Photo Chunein</label>
+            <input id="kycIdInput" type="file" accept="image/*" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-semibold" />
+            ${state.kycIdPreview ? `<img src="${state.kycIdPreview}" class="mt-2 h-20 rounded-lg object-cover border border-slate-200" />` : ''}
           </div>
-          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
-            <span><b>2. Aadhaar / Govt ID</b><br><span class="text-slate-600">Duplicate Aadhaar turant block hota hai</span></span>
-            <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Done ✓</span>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <label class="block font-bold text-slate-800 mb-1.5">2. Apni Live Selfie Khichein / Chunein</label>
+            <input id="kycSelfieInput" type="file" accept="image/*" capture="user" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-orange-600 file:text-white file:font-semibold" />
+            ${state.kycSelfiePreview ? `<img src="${state.kycSelfiePreview}" class="mt-2 h-20 w-20 rounded-full object-cover border border-slate-200" />` : ''}
           </div>
-          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
-            <span><b>3. Live Selfie Match</b><br><span class="text-slate-600">Aankh jhapkane (Liveness) ke saath photo match</span></span>
-            <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Done ✓</span>
+          <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900">
+            <b>Sakht Niyam:</b> Fake ID ya kisi aur ki photo daalne par account aur phone number hamesha ke liye block ho jayega.
           </div>
-          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900">
-            <b>Zero-Tolerance Niyam:</b> Fake ID, galat photo ya fraud report aane par device IMEI aur phone number permanently ban ho jaata hai.
-          </div>
-        </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-sm hover:bg-blue-700">
+            Verification Submit Karein ✓
+          </button>
+        </form>
       `);
       document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('kycIdInput').addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (f) {
+          state.kycIdPreview = URL.createObjectURL(f);
+          state.user.idDocName = f.name;
+          openKycModal();
+        }
+      });
+      document.getElementById('kycSelfieInput').addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (f) {
+          state.kycSelfiePreview = URL.createObjectURL(f);
+          state.user.selfieName = f.name;
+          openKycModal();
+        }
+      });
+      document.getElementById('kycUploadForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.kycIdPreview || !state.kycSelfiePreview) {
+          showToast('Kripya pehle ID photo aur Selfie dono chunein!');
+          return;
+        }
+        state.user.kycStatus = 'verified';
+        saveLocal();
+        closeModal();
+        showToast('Aapka ID + Selfie Verification submit aur approve ho gaya!');
+        render();
+      });
+    }
+
+    // Bank / UPI Payment Modal
+    function openUpiPayModal(amount, isPass) {
+      const upiLink = `upi://pay?pa=${encodeURIComponent(state.merchantUpi)}&pn=HunarSetu&am=${amount}&cu=INR&tn=${encodeURIComponent(isPass ? 'HunarSetu Monthly Pass' : 'HunarSetu Wallet Recharge')}`;
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="landmark" class="w-4 h-4 text-emerald-600"></i> Bank / UPI Payment (₹${amount})
+          </h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 mb-3 space-y-1.5">
+          <p class="text-xs text-emerald-900 font-bold">Payment Details (${isPass ? '₹99 Monthly Pass' : 'Wallet Recharge'}):</p>
+          <p class="text-xs text-emerald-800">UPI ID: <b class="select-all">${state.merchantUpi}</b></p>
+          <p class="text-[11px] text-emerald-700">Bank: ${state.merchantBank}</p>
+        </div>
+
+        <a href="${upiLink}" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 mb-3 shadow-sm">
+          <i data-lucide="smartphone" class="w-4 h-4"></i> PhonePe / GPay / Paytm se ₹${amount} Pay Karein
+        </a>
+
+        <form id="utrConfirmForm" class="space-y-2.5 pt-2 border-t border-slate-200">
+          <label class="block text-xs font-semibold text-slate-700">Payment karne ke baad 12-ank ka UTR / Ref Number daalein:</label>
+          <input id="utrInput" type="text" required minlength="6" placeholder="Jaise: 432198765432" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-orange-600">
+            Payment Confirm Karein ✓
+          </button>
+        </form>
+      `);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('utrConfirmForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const utr = document.getElementById('utrInput').value.trim();
+        if (isPass) {
+          state.monthlyPassActive = true;
+        } else {
+          state.walletBalance += amount;
+        }
+        state.payments.unshift({
+          id: 'pay-' + Date.now(),
+          title: isPass ? 'Monthly Pass (₹99)' : `Wallet Add (₹${amount})`,
+          amount: `₹${amount}`,
+          utr,
+          status: 'Submitted ✓',
+          date: 'Abhi'
+        });
+        saveLocal();
+        closeModal();
+        showToast(isPass ? '₹99 Monthly Pass chalu ho gaya!' : `₹${amount} aapke Wallet mein add ho gaye!`);
+        render();
+      });
+    }
+
+    // Owner Bank / UPI Setup Modal
+    function openBankSetupModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-900">Apna Bank / UPI ID Set Karein</h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">Yahan aap apni asli UPI ID daalein—jab bhi koi user ₹99 ya ₹100 pay karega, toh payment isi UPI par jayegi.</p>
+        <form id="bankSetupForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Aapki UPI ID</label>
+            <input id="ownerUpiInput" type="text" required value="${state.merchantUpi}" placeholder="jaise: 98390XXXXX@ybl" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Bank ka Naam</label>
+            <input id="ownerBankInput" type="text" required value="${state.merchantBank}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700">
+            Bank / UPI Save Karein
+          </button>
+        </form>
+      `);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('bankSetupForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.merchantUpi = document.getElementById('ownerUpiInput').value.trim();
+        state.merchantBank = document.getElementById('ownerBankInput').value.trim();
+        saveLocal();
+        closeModal();
+        showToast('Aapka Bank aur UPI ID save ho gaya!');
+        render();
+      });
     }
 
     // Wallet & Monthly Pass Modal
@@ -850,7 +1110,7 @@
           <button id="add100Btn" class="w-full p-3.5 rounded-xl border border-slate-200 hover:border-orange-500 bg-white text-left flex items-center justify-between">
             <div>
               <p class="text-sm font-bold text-slate-900">Wallet mein ₹100 Add Karein</p>
-              <p class="text-xs text-slate-500">5 bookings (₹20 per order) ke liye kaafi</p>
+              <p class="text-xs text-slate-500">PhonePe / GPay / Paytm UPI se pay karein</p>
             </div>
             <span class="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-bold">+ ₹100</span>
           </button>
@@ -864,27 +1124,20 @@
         </div>
       `);
       document.getElementById('closeModalBtn').addEventListener('click', closeModal);
-      document.getElementById('add100Btn').addEventListener('click', () => {
-        state.walletBalance += 100;
-        closeModal();
-        showToast(`Wallet mein ₹100 add ho gaye! Naya balance: ₹${state.walletBalance}`);
-        render();
-      });
+      document.getElementById('add100Btn').addEventListener('click', () => openUpiPayModal(100, false));
       document.getElementById('buyPassBtn').addEventListener('click', () => {
         if (state.monthlyPassActive) {
           showToast('Aapka ₹99 Monthly Pass pehle se Active hai!');
+          closeModal();
         } else {
-          state.monthlyPassActive = true;
-          showToast('Badhai ho! ₹99 Unlimited Monthly Pass chalu ho gaya!');
+          openUpiPayModal(99, true);
         }
-        closeModal();
-        render();
       });
     }
 
     // Booking / Call Modals
     function openBookModal(karigarId) {
-      const k = state.karigars.find(x => x.id === karigarId);
+      const k = state.karigars.find(x => x.id === karigarId) || state.karigars[0];
       if (!k) return;
       const callLabel = k.numberProtected ? 'Safe Call (Number Surakshit)' : `Call (${k.phone.slice(-5)})`;
       openModal(`
@@ -962,6 +1215,7 @@
           status: 'Confirmed',
           rate: k.rate
         });
+        saveLocal();
         closeModal();
         showToast(`${k.name} ki booking confirm ho gayi!`);
       });
@@ -1072,12 +1326,12 @@
           </div>
         `;
 
+        document.getElementById('openWalletBtn').addEventListener('click', openWalletModal);
         document.getElementById('toggleAvailBtn').addEventListener('click', () => {
           state.karigarAvailable = !state.karigarAvailable;
           showToast(state.karigarAvailable ? 'Ab aapka status Available hai' : 'Status Busy set ho gaya');
           render();
         });
-        document.getElementById('openWalletBtn').addEventListener('click', openWalletModal);
         document.querySelectorAll('[data-apply-job]').forEach(btn => {
           btn.addEventListener('click', () => {
             const job = state.jobs.find(x => x.id === btn.dataset.applyJob);
@@ -1085,6 +1339,7 @@
               showToast(`Pass Active! ${job.postedBy} se sampark joda gaya (₹0 fee)`);
             } else if (state.walletBalance >= 20) {
               state.walletBalance -= 20;
+              saveLocal();
               showToast(`₹20 booking fee kati — ${job.postedBy} ko interest bheja gaya! (Balance: ₹${state.walletBalance})`);
               render();
             } else {
@@ -1094,7 +1349,7 @@
           });
         });
       } else {
-        // Customer / Factory Mode
+        // Customer Mode
         const filtered = state.karigars.filter(k => {
           const areaOk = state.selectedArea === 'All' || k.area === state.selectedArea;
           const catOk = state.selectedCategory === 'All' || k.skill === state.selectedCategory;
@@ -1112,9 +1367,14 @@
               <div>
                 <p class="text-[11px] uppercase tracking-wider font-bold text-orange-100">Ghar, Dukaan ya Factory</p>
                 <h2 class="text-base font-extrabold leading-snug mt-0.5">Verified Karigar aur Staff Chunein</h2>
-                <button id="goReelsBannerBtn" class="mt-2.5 inline-flex items-center gap-1.5 bg-white text-orange-600 px-3 py-1.5 rounded-lg text-xs font-bold shadow-xs">
-                  <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Kaam Reels Dekhein
-                </button>
+                <div class="flex flex-wrap gap-2 mt-2.5">
+                  <button id="goReelsBannerBtn" class="inline-flex items-center gap-1.5 bg-white text-orange-600 px-3 py-1.5 rounded-lg text-xs font-bold shadow-xs">
+                    <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Kaam Reels
+                  </button>
+                  <button id="quickRegBannerBtn" class="inline-flex items-center gap-1.5 bg-slate-900/90 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Nayi ID Banayein
+                  </button>
+                </div>
               </div>
               <div class="text-4xl animate-float">🛠️</div>
             </div>
@@ -1221,6 +1481,10 @@
             render();
           });
         }
+        const regBannerBtn = document.getElementById('quickRegBannerBtn');
+        if (regBannerBtn) {
+          regBannerBtn.addEventListener('click', openRegisterModal);
+        }
         document.getElementById('womenFilterToggle').addEventListener('click', () => {
           state.womenOnlyFilter = !state.womenOnlyFilter;
           showToast(state.womenOnlyFilter ? 'Ab sirf Mahila Karigar dikh rahi hain' : 'Sabhi karigar dikhaye ja rahe hain');
@@ -1228,7 +1492,7 @@
         });
         document.getElementById('verifiedFilterToggle').addEventListener('click', () => {
           state.verifiedOnlyFilter = !state.verifiedOnlyFilter;
-          showToast(state.verifiedOnlyFilter ? 'Sirf ID + Selfie Verified karigar dikh rahe hain' : 'Sabhi profiles dikh rahi hain');
+          showToast(state.verifiedOnlyFilter ? 'Sirf ID + Selfie Verified karigar dikh rahi hain' : 'Sabhi profiles dikh rahi hain');
           render();
         });
         document.querySelectorAll('[data-book-id]').forEach(btn => {
@@ -1246,7 +1510,7 @@
         });
       }
 
-      // Shared listeners (report, search, category)
+      // Shared listeners
       document.querySelectorAll('[data-report-id]').forEach(btn => {
         btn.addEventListener('click', () => openReportModal(btn.dataset.reportId, btn.dataset.reportName));
       });
@@ -1279,46 +1543,57 @@
             const isPaused = !!state.pausedReels[r.id];
             const likeCount = r.likes + (isLiked ? 1 : 0);
 
+            const mediaBody = r.mediaUrl
+              ? (r.mediaType === 'video'
+                  ? `<video src="${r.mediaUrl}" class="w-full h-full object-cover absolute inset-0 z-0" autoplay loop muted playsinline></video>`
+                  : `<img src="${r.mediaUrl}" class="w-full h-full object-cover absolute inset-0 z-0" />`)
+              : '';
+
             return `
               <div class="reel-slide bg-gradient-to-b ${r.bgGradient} flex flex-col justify-between text-white ${isPaused ? 'reel-paused' : ''}" data-reel-slide="${r.id}">
+                ${mediaBody}
                 <!-- Top Bar -->
-                <div class="p-4 pt-5 flex items-center justify-between z-10">
+                <div class="p-4 pt-5 flex items-center justify-between z-10 bg-gradient-to-b from-black/60 to-transparent">
                   <div class="flex items-center gap-2">
                     <span class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-bold">Kaam Reels</span>
                     <span class="px-2 py-0.5 rounded-full bg-orange-500/80 text-[10px] font-bold">${r.badge}</span>
                   </div>
-                  <span class="text-xs text-white/75 font-medium">${r.views} views • ${r.duration}</span>
+                  <span class="text-xs text-white/85 font-medium">${r.views} views • ${r.duration}</span>
                 </div>
 
-                <!-- Center Simulated Video Canvas -->
-                <div class="flex-1 flex flex-col items-center justify-center px-8 text-center cursor-pointer reel-tap-area" data-toggle-reel="${r.id}">
-                  <div class="w-28 h-28 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-6xl shadow-2xl animate-float mb-5">
-                    ${r.emoji}
+                <!-- Center Overlay -->
+                <div class="flex-1 flex flex-col items-center justify-center px-8 text-center cursor-pointer reel-tap-area z-10" data-toggle-reel="${r.id}">
+                  ${r.mediaUrl ? '' : `
+                    <div class="w-28 h-28 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-6xl shadow-2xl animate-float mb-5">
+                      ${r.emoji}
+                    </div>
+                  `}
+                  <div class="bg-black/35 backdrop-blur-xs rounded-2xl px-4 py-2.5">
+                    <p class="text-xs uppercase tracking-widest ${r.accentColor} font-bold mb-1">${r.skill} • ${r.area}</p>
+                    <h3 class="text-base font-extrabold leading-snug max-w-xs">${r.title}</h3>
+                    <p class="mt-2 text-[11px] text-white/75 flex items-center justify-center gap-1">
+                      <i data-lucide="${isPaused ? 'play' : 'pause'}" class="w-3.5 h-3.5"></i>
+                      ${isPaused ? 'Paused — Tap to Play' : 'Upar scroll karein agla reel dekhne ke liye ↑'}
+                    </p>
                   </div>
-                  <p class="text-xs uppercase tracking-widest ${r.accentColor} font-bold mb-1">${r.skill} • ${r.area}</p>
-                  <h3 class="text-lg font-extrabold leading-snug max-w-xs">${r.title}</h3>
-                  <p class="mt-3 text-xs text-white/60 flex items-center gap-1">
-                    <i data-lucide="${isPaused ? 'play' : 'pause'}" class="w-3.5 h-3.5"></i>
-                    ${isPaused ? 'Paused — Tap to Play' : 'Upar scroll karein agla reel dekhne ke liye ↑'}
-                  </p>
                 </div>
 
                 <!-- Right Side Actions -->
                 <div class="absolute right-3 bottom-24 flex flex-col items-center gap-4 z-20">
                   <button data-like-reel="${r.id}" class="flex flex-col items-center gap-1">
-                    <div class="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/15">
+                    <div class="w-11 h-11 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center border border-white/15">
                       <i data-lucide="heart" class="w-5 h-5 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-white'}"></i>
                     </div>
                     <span class="text-[11px] font-semibold">${likeCount}</span>
                   </button>
                   <button data-save-reel="${r.id}" class="flex flex-col items-center gap-1">
-                    <div class="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/15">
+                    <div class="w-11 h-11 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center border border-white/15">
                       <i data-lucide="bookmark" class="w-5 h-5 ${isSaved ? 'fill-amber-400 text-amber-400' : 'text-white'}"></i>
                     </div>
                     <span class="text-[11px] font-semibold">${isSaved ? 'Saved' : 'Save'}</span>
                   </button>
                   <button data-share-reel="${r.id}" class="flex flex-col items-center gap-1">
-                    <div class="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/15">
+                    <div class="w-11 h-11 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center border border-white/15">
                       <i data-lucide="share-2" class="w-5 h-5 text-white"></i>
                     </div>
                     <span class="text-[11px] font-semibold">Share</span>
@@ -1403,7 +1678,7 @@
         <div class="p-4 space-y-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <h2 class="text-base font-extrabold text-slate-900">Naya Kaam, Factory Staff ya Reel Daalein</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Verified ID ke saath reel daalein ya ghar/factory ke liye staff ki zaroorat post karein.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Phone Gallery se asli Video/Photo chunein ya naya kaam post karein.</p>
 
             <div class="grid grid-cols-2 gap-2 mt-4 bg-slate-100 p-1 rounded-xl">
               <button id="tabReelForm" class="py-2 rounded-lg text-xs font-bold bg-white text-orange-600 shadow-xs">📹 Kaam ki Reel Daalein</button>
@@ -1422,7 +1697,7 @@
           <form id="newReelForm" class="space-y-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Aapka Naam (ID ke hisaab se)</label>
-              <input id="rName" type="text" required value="Mehtab Alam" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              <input id="rName" type="text" required value="${state.user.name}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -1456,24 +1731,41 @@
               </div>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Video ka Title (Kya kaam dikhaya hai?)</label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Video / Photo ka Title</label>
               <input id="rTitle" type="text" required placeholder="Jaise: False ceiling ya tiles fitting ka demo" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
             </div>
             <label class="flex items-center gap-2 p-3 rounded-xl bg-pink-50 border border-pink-200 text-xs text-pink-900 cursor-pointer">
               <input id="rPrivacy" type="checkbox" checked class="rounded text-pink-600" />
               <span><b>Number Chhupayein:</b> Bina booking ke mera phone number na dikhaye</span>
             </label>
-            <div class="border-2 border-dashed border-orange-300 bg-orange-50/50 rounded-xl p-4 text-center">
-              <i data-lucide="video" class="w-6 h-6 text-orange-500 mx-auto mb-1"></i>
-              <p class="text-xs font-semibold text-slate-700">15–30 second ki asli kaam ki video chunein</p>
-              <p class="text-[11px] text-slate-500">(Fake video ya nakli ID par account block hoga)</p>
-            </div>
+            <label class="block border-2 border-dashed border-orange-300 bg-orange-50/50 rounded-xl p-4 text-center cursor-pointer hover:bg-orange-50">
+              <input id="reelFileInput" type="file" accept="video/*,image/*" class="hidden" />
+              <i data-lucide="upload-cloud" class="w-7 h-7 text-orange-500 mx-auto mb-1"></i>
+              <p class="text-xs font-bold text-slate-800">${state.selectedMediaName ? `Chuna gaya: ${state.selectedMediaName}` : 'Yahan Tap Karein — Gallery se Video / Photo Chunein'}</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">Asli video ya photo seedhe Kaam Reels mein chalegi</p>
+            </label>
+            ${state.selectedMediaUrl ? `
+              <div class="rounded-xl overflow-hidden border border-slate-200 bg-black max-h-44 flex items-center justify-center">
+                ${state.selectedMediaType === 'video'
+                  ? `<video src="${state.selectedMediaUrl}" controls class="max-h-44 w-full object-contain"></video>`
+                  : `<img src="${state.selectedMediaUrl}" class="max-h-44 w-full object-contain" />`}
+              </div>
+            ` : ''}
             <button type="submit" class="w-full py-3 rounded-xl bg-orange-600 text-white font-bold text-sm hover:bg-orange-700 shadow-sm">
               Reel Publish Karein 🚀
             </button>
           </form>
         `;
         lucide.createIcons();
+        document.getElementById('reelFileInput').addEventListener('change', (e) => {
+          const f = e.target.files[0];
+          if (f) {
+            state.selectedMediaUrl = URL.createObjectURL(f);
+            state.selectedMediaType = f.type.startsWith('video') ? 'video' : 'image';
+            state.selectedMediaName = f.name;
+            showReelForm();
+          }
+        });
         document.getElementById('newReelForm').addEventListener('submit', (e) => {
           e.preventDefault();
           const name = document.getElementById('rName').value.trim();
@@ -1487,12 +1779,14 @@
           };
           state.reels.unshift({
             id: 'r-' + Date.now(),
-            karigarId: 'k1',
+            karigarId: 'k-me',
             karigarName: name,
             skill,
             area,
             title,
-            duration: '0:20',
+            mediaUrl: state.selectedMediaUrl || '',
+            mediaType: state.selectedMediaType || '',
+            duration: state.selectedMediaType === 'image' ? 'Photo' : '0:20',
             likes: 1,
             views: 'New',
             bgGradient: 'from-slate-900 via-orange-950 to-amber-900',
@@ -1500,7 +1794,10 @@
             emoji: emojis[skill] || '🛠️',
             badge: 'Abhi Daali Gayi'
           });
-          showToast('Aapki Reel live ho gayi hai!');
+          state.selectedMediaUrl = '';
+          state.selectedMediaType = '';
+          state.selectedMediaName = '';
+          showToast('Aapki Reel / Photo live ho gayi hai!');
           state.activeTab = 'reels';
           render();
         });
@@ -1567,7 +1864,7 @@
             category: cat,
             area: document.getElementById('jArea').value,
             budget: document.getElementById('jBudget').value.trim(),
-            postedBy: 'Mehtab Alam',
+            postedBy: state.user.name,
             time: 'Abhi',
             urgent: true,
             womenOnly: document.getElementById('jWomenOnly').checked,
@@ -1590,37 +1887,52 @@
     function renderProfile(container) {
       const savedCount = Object.values(state.savedReels).filter(Boolean).length;
       const likedCount = Object.values(state.likedReels).filter(Boolean).length;
+      const isKycDone = state.user.kycStatus === 'verified';
 
       container.innerHTML = `
         <div class="p-4 space-y-4">
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-xs">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shrink-0">
-              M
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5">
-                <h2 class="text-base font-extrabold text-slate-900 truncate">Mehtab Alam</h2>
-                <i data-lucide="badge-check" class="w-4 h-4 text-blue-500 shrink-0"></i>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-13 h-13 w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shrink-0">
+                ${state.user.name.charAt(0)}
               </div>
-              <p class="text-xs text-slate-500">Kanpur, Uttar Pradesh • Plumber & Creator</p>
-              <div class="flex gap-3 mt-2 text-xs font-semibold text-slate-700">
-                <span>${state.bookings.length} Bookings</span>
-                <span>•</span>
-                <span>${likedCount} Liked Reels</span>
-                <span>•</span>
-                <span>${savedCount} Saved</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h2 class="text-base font-extrabold text-slate-900 truncate">${state.user.name}</h2>
+                  ${isKycDone ? '<i data-lucide="badge-check" class="w-4 h-4 text-blue-500 shrink-0"></i>' : ''}
+                </div>
+                <p class="text-xs text-slate-500 truncate">${state.user.area} • ${state.user.role} (${state.user.skill})</p>
+                <div class="flex gap-2 mt-1 text-[11px] font-semibold text-slate-700">
+                  <span>${state.bookings.length} Bookings</span> • <span>${likedCount} Likes</span> • <span>${savedCount} Saved</span>
+                </div>
               </div>
             </div>
+            <button id="openRegBtn" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0">
+              Nayi ID / Edit
+            </button>
           </div>
 
           <!-- Wallet & Monthly Pass Card -->
           <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
             <div>
-              <p class="text-xs text-slate-300">HunarSetu Wallet & Pass</p>
+              <p class="text-xs text-slate-300">HunarSetu Wallet & Bank Pass</p>
               <p class="text-lg font-extrabold">₹${state.walletBalance} <span class="text-xs font-medium text-emerald-400">${state.monthlyPassActive ? '• ₹99 Pass Active' : ''}</span></p>
             </div>
             <button id="profileWalletBtn" class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shrink-0">
-              Recharge / Pass
+              + Paisa Add Karein
+            </button>
+          </div>
+
+          <!-- Owner Bank / UPI Setup -->
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-emerald-950 flex items-center gap-1.5">
+                <i data-lucide="landmark" class="w-4 h-4 text-emerald-600 shrink-0"></i> Bank / UPI Setup
+              </p>
+              <p class="text-xs text-emerald-800 truncate">UPI: <b>${state.merchantUpi}</b></p>
+            </div>
+            <button id="openBankBtn" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shrink-0">
+              UPI Badlein
             </button>
           </div>
 
@@ -1628,12 +1940,12 @@
           <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-center justify-between gap-3">
             <div>
               <p class="text-sm font-bold text-blue-950 flex items-center gap-1.5">
-                <i data-lucide="shield-check" class="w-4 h-4 text-blue-600"></i> ID + Live Selfie Verified
+                <i data-lucide="shield-check" class="w-4 h-4 text-blue-600"></i> ${isKycDone ? 'ID + Live Selfie Verified ✓' : 'ID + Selfie Verification Pending'}
               </p>
-              <p class="text-xs text-blue-800 mt-0.5">Fake ID rokne ke liye Aadhaar aur Selfie lock active hai.</p>
+              <p class="text-xs text-blue-800 mt-0.5">${isKycDone ? 'Aapka Aadhaar aur Selfie verify ho chuka hai.' : 'Fake ID rokne ke liye apna Aadhaar aur Selfie upload karein.'}</p>
             </div>
             <button id="openKycBtn" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold shrink-0">
-              Niyam Dekhein
+              ${isKycDone ? 'Check Karein' : 'Verify Karein'}
             </button>
           </div>
 
@@ -1646,6 +1958,20 @@
             <button id="togglePrivacyBtn" class="px-3 py-1.5 rounded-full text-xs font-bold ${state.privacyNumberHidden ? 'bg-pink-600 text-white' : 'bg-slate-200 text-slate-700'}">
               ${state.privacyNumberHidden ? 'ON' : 'OFF'}
             </button>
+          </div>
+
+          <!-- Payment History -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs">
+            <h3 class="text-sm font-bold text-slate-900">Payment History (${state.payments.length})</h3>
+            ${state.payments.map(p => `
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                <div>
+                  <p class="font-bold text-slate-900">${p.title}</p>
+                  <p class="text-[11px] text-slate-500">UTR: ${p.utr} • ${p.date}</p>
+                </div>
+                <span class="font-extrabold text-emerald-700">${p.amount} (${p.status})</span>
+              </div>
+            `).join('')}
           </div>
 
           <!-- Bookings List -->
@@ -1661,19 +1987,16 @@
               </div>
             `).join('')}
           </div>
-
-          <!-- Trust & Safety Info -->
-          <div class="bg-orange-50 border border-orange-200 rounded-2xl p-4 text-xs text-orange-900 space-y-1">
-            <p class="font-bold flex items-center gap-1.5"><i data-lucide="shield-alert" class="w-4 h-4 text-orange-600"></i> Fake ID par Sakht Karwai</p>
-            <p class="text-orange-800/90">Har account OTP + Aadhaar + Live Selfie se check hota hai. Fake ID ya fraud ki 2 report par account permanently block ho jaata hai.</p>
-          </div>
         </div>
       `;
 
+      document.getElementById('openRegBtn').addEventListener('click', openRegisterModal);
       document.getElementById('profileWalletBtn').addEventListener('click', openWalletModal);
+      document.getElementById('openBankBtn').addEventListener('click', openBankSetupModal);
       document.getElementById('openKycBtn').addEventListener('click', openKycModal);
       document.getElementById('togglePrivacyBtn').addEventListener('click', () => {
         state.privacyNumberHidden = !state.privacyNumberHidden;
+        saveLocal();
         showToast(state.privacyNumberHidden ? 'Number Privacy ON ho gayi' : 'Number Privacy OFF ho gayi');
         render();
       });
@@ -1689,15 +2012,15 @@
       lucide.createIcons();
     }
 
-    
-    // Register Service Worker for Android App / PWA installability
+    // Register Service Worker
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('sw.js').catch(() => {});
       });
     }
 
-    // Initial render
+    // Load saved local data & render
+    loadLocal();
     render();
   </script>
 </body>
