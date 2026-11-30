@@ -9,6 +9,8 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
@@ -148,6 +150,8 @@
       karigarAvailable: true,
       privacyNumberHidden: true,
       userIdVerified: true,
+      cloudConnected: false,
+      clientId: 'u-' + Math.random().toString(36).slice(2, 10),
       walletBalance: 60,
       monthlyPassActive: false,
       merchantUpi: 'hunarsetu@upi',
@@ -686,6 +690,87 @@
       ]
     };
 
+
+    // Firebase Firestore Setup (Real-time Multi-Phone Sync)
+    let db = null;
+    const firebaseConfig = {
+      apiKey: "AIzaSyBKW95JI8b5C6_U6XTcN-pfPZRVTmAyE-Q",
+      authDomain: "hunarsetu-43abc.firebaseapp.com",
+      projectId: "hunarsetu-43abc",
+      storageBucket: "hunarsetu-43abc.firebasestorage.app",
+      messagingSenderId: "492505374735",
+      appId: "1:492505374735:web:ba8ac6de5456714f5b037a"
+    };
+
+    function initFirebase() {
+      try {
+        if (typeof firebase === 'undefined') return;
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+
+        // Listen to Karigars in real-time
+        db.collection('karigars').orderBy('createdAt', 'desc').limit(50).onSnapshot((snap) => {
+          state.cloudConnected = true;
+          const cloudList = [];
+          snap.forEach((doc) => cloudList.push({ id: doc.id, ...doc.data() }));
+          const cloudIds = new Set(cloudList.map(x => x.id));
+          const baseDefaults = state.karigars.filter(x => !x.isCloud && !cloudIds.has(x.id));
+          state.karigars = [...cloudList, ...baseDefaults];
+          render();
+        }, () => {});
+
+        // Listen to Jobs in real-time
+        db.collection('jobs').orderBy('createdAt', 'desc').limit(40).onSnapshot((snap) => {
+          const cloudJobs = [];
+          snap.forEach((doc) => cloudJobs.push({ id: doc.id, ...doc.data() }));
+          const cloudIds = new Set(cloudJobs.map(x => x.id));
+          const baseJobs = state.jobs.filter(x => !x.isCloud && !cloudIds.has(x.id));
+          state.jobs = [...cloudJobs, ...baseJobs];
+          render();
+        }, () => {});
+
+        // Listen to Reels in real-time
+        db.collection('reels').orderBy('createdAt', 'desc').limit(30).onSnapshot((snap) => {
+          const cloudReels = [];
+          snap.forEach((doc) => cloudReels.push({ id: doc.id, ...doc.data() }));
+          const cloudIds = new Set(cloudReels.map(x => x.id));
+          const baseReels = state.reels.filter(x => !x.isCloud && !cloudIds.has(x.id));
+          state.reels = [...cloudReels, ...baseReels];
+          render();
+        }, () => {});
+      } catch (e) {}
+    }
+
+    function cloudSave(collection, docId, data) {
+      if (!db) return;
+      try {
+        db.collection(collection).doc(docId).set({
+          ...data,
+          isCloud: true,
+          createdAt: Date.now()
+        }, { merge: true }).catch(() => {});
+      } catch (e) {}
+    }
+
+    function compressImageToDataUrl(file, callback) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 720;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     // Persistence (localStorage)
     function saveLocal() {
       try {
@@ -697,7 +782,8 @@
           merchantBank: state.merchantBank,
           bookings: state.bookings,
           payments: state.payments,
-          privacyNumberHidden: state.privacyNumberHidden
+          privacyNumberHidden: state.privacyNumberHidden,
+          clientId: state.clientId
         }));
       } catch (e) {}
     }
@@ -715,6 +801,7 @@
         if (Array.isArray(d.bookings)) state.bookings = d.bookings;
         if (Array.isArray(d.payments)) state.payments = d.payments;
         if (typeof d.privacyNumberHidden === 'boolean') state.privacyNumberHidden = d.privacyNumberHidden;
+        if (d.clientId) state.clientId = d.clientId;
       } catch (e) {}
     }
 
@@ -877,10 +964,11 @@
         state.user.area = document.getElementById('regArea').value;
         state.user.rate = document.getElementById('regRate').value.trim() || '₹300 visit';
 
-        if (state.user.role === 'Karigar') {
-          const existing = state.karigars.find(x => x.id === 'k-me');
+        if (state.user.role === 'Karigar' || state.user.role === 'Factory') {
+          const myId = 'k-' + state.clientId;
+          const existing = state.karigars.find(x => x.id === myId);
           const profileObj = {
-            id: 'k-me',
+            id: myId,
             name: state.user.name,
             gender: 'male',
             skill: state.user.skill,
@@ -901,6 +989,7 @@
           };
           if (existing) Object.assign(existing, profileObj);
           else state.karigars.unshift(profileObj);
+          cloudSave('karigars', myId, profileObj);
         }
 
         saveLocal();
@@ -939,6 +1028,7 @@
       document.getElementById('reportForm').addEventListener('submit', (e) => {
         e.preventDefault();
         state.reportedIds[itemId] = true;
+        cloudSave('reports', 'rep-' + Date.now(), { itemId, itemName, by: state.user.name });
         closeModal();
         showToast(`${itemName} par Fake ID report darj ho gayi — Team turant check karegi!`);
         render();
@@ -996,6 +1086,13 @@
         }
         state.user.kycStatus = 'verified';
         saveLocal();
+        const myId = 'k-' + state.clientId;
+        const myKarigar = state.karigars.find(x => x.id === myId);
+        if (myKarigar) {
+          myKarigar.verified = true;
+          myKarigar.kycLevel = 'ID + Selfie Verified';
+          cloudSave('karigars', myId, myKarigar);
+        }
         closeModal();
         showToast('Aapka ID + Selfie Verification submit aur approve ho gaya!');
         render();
@@ -1206,7 +1303,7 @@
       document.getElementById('bookingForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const time = document.getElementById('bkTime').value;
-        state.bookings.unshift({
+        const newBk = {
           id: 'bk-' + Date.now(),
           karigarName: k.name,
           skill: k.skill,
@@ -1214,7 +1311,9 @@
           date: time,
           status: 'Confirmed',
           rate: k.rate
-        });
+        };
+        state.bookings.unshift(newBk);
+        cloudSave('bookings', newBk.id, newBk);
         saveLocal();
         closeModal();
         showToast(`${k.name} ki booking confirm ho gayi!`);
@@ -1760,10 +1859,18 @@
         document.getElementById('reelFileInput').addEventListener('change', (e) => {
           const f = e.target.files[0];
           if (f) {
-            state.selectedMediaUrl = URL.createObjectURL(f);
-            state.selectedMediaType = f.type.startsWith('video') ? 'video' : 'image';
             state.selectedMediaName = f.name;
-            showReelForm();
+            if (f.type.startsWith('image')) {
+              state.selectedMediaType = 'image';
+              compressImageToDataUrl(f, (dataUrl) => {
+                state.selectedMediaUrl = dataUrl;
+                showReelForm();
+              });
+            } else {
+              state.selectedMediaType = 'video';
+              state.selectedMediaUrl = URL.createObjectURL(f);
+              showReelForm();
+            }
           }
         });
         document.getElementById('newReelForm').addEventListener('submit', (e) => {
@@ -1777,9 +1884,9 @@
             'Silai/Boutique': '🪡', 'Beauty/Mehndi': '💅', 'Home Tiffin': '🍱', 'Care/Tuition': '📚',
             Plumber: '🔧', Electrician: '⚡', Rajmistri: '🧱', Painter: '🎨', Carpenter: '🪚', Helper: '👷'
           };
-          state.reels.unshift({
+          const newReel = {
             id: 'r-' + Date.now(),
-            karigarId: 'k-me',
+            karigarId: 'k-' + state.clientId,
             karigarName: name,
             skill,
             area,
@@ -1793,7 +1900,11 @@
             accentColor: 'text-orange-400',
             emoji: emojis[skill] || '🛠️',
             badge: 'Abhi Daali Gayi'
-          });
+          };
+          state.reels.unshift(newReel);
+          const cloudReel = { ...newReel };
+          if (cloudReel.mediaType === 'video') cloudReel.mediaUrl = '';
+          cloudSave('reels', newReel.id, cloudReel);
           state.selectedMediaUrl = '';
           state.selectedMediaType = '';
           state.selectedMediaName = '';
@@ -1858,7 +1969,7 @@
         document.getElementById('newJobForm').addEventListener('submit', (e) => {
           e.preventDefault();
           const cat = document.getElementById('jCat').value;
-          state.jobs.unshift({
+          const newJob = {
             id: 'j-' + Date.now(),
             title: document.getElementById('jTitle').value.trim(),
             category: cat,
@@ -1869,7 +1980,9 @@
             urgent: true,
             womenOnly: document.getElementById('jWomenOnly').checked,
             isFactoryBulk: cat === 'Factory Staff'
-          });
+          };
+          state.jobs.unshift(newJob);
+          cloudSave('jobs', newJob.id, newJob);
           showToast('Aapka kaam / factory hiring post ho gaya!');
           state.mode = 'karigar';
           setMode('karigar');
@@ -2019,8 +2132,9 @@
       });
     }
 
-    // Load saved local data & render
+    // Load saved local data, start Firebase & render
     loadLocal();
+    initFirebase();
     render();
   </script>
 </body>
