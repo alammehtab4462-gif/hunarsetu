@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HunarSetu — Karigar, Kaam aur Reels</title>
+  <meta name="theme-color" content="#ea580c" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', system-ui, -apple-system, sans-serif; box-sizing: border-box; }
+    body { background: #0f172a; margin: 0; padding: 0; overflow-x: hidden; }
+    .app-shell {
+      max-width: 440px;
+      margin: 0 auto;
+      height: 100dvh;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .reels-container {
+      height: 100%;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+    }
+    .reel-slide {
+      height: 100%;
+      min-height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      position: relative;
+      overflow: hidden;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-8px) scale(1.03); }
+    }
+    @keyframes progressMove {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+    .animate-float { animation: floatSlow 3.5s ease-in-out infinite; }
+    .reel-progress-bar { animation: progressMove 8s linear infinite; }
+    .reel-paused .reel-progress-bar { animation-play-state: paused; }
+    .reel-paused .animate-float { animation-play-state: paused; }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app">
+    <!-- Top Header (hidden on Reels tab for full-screen feel) -->
+    <header id="mainHeader" class="bg-white border-b border-slate-200 px-4 pt-3 pb-2.5 z-20 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white font-extrabold text-lg shadow-sm">
+            H
+          </div>
+          <div>
+            <h1 class="text-base font-extrabold text-slate-900 leading-tight">HunarSetu</h1>
+            <button id="areaBtn" class="flex items-center gap-1 text-xs text-slate-500 hover:text-orange-600 font-medium">
+              <i data-lucide="map-pin" class="w-3 h-3 text-orange-500"></i>
+              <span id="selectedAreaLabel">Kanpur (Sabhi Ilake)</span>
+              <i data-lucide="chevron-down" class="w-3 h-3"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode Toggle -->
+        <div class="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs font-semibold">
+          <button id="modeCustomerBtn" class="px-2.5 py-1.5 rounded-md bg-white text-orange-600 shadow-sm transition">
+            Grahak
+          </button>
+          <button id="modeKarigarBtn" class="px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+            Karigar
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main id="mainContent" class="flex-1 overflow-y-auto no-scrollbar relative bg-slate-50"></main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around z-30 shrink-0">
+      <button data-tab="home" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-orange-600 font-semibold">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[11px]">Home</span>
+      </button>
+      <button data-tab="reels" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 font-medium">
+        <i data-lucide="clapperboard" class="w-5 h-5"></i>
+        <span class="text-[11px]">Kaam Reels</span>
+      </button>
+      <button data-tab="post" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 font-medium">
+        <div class="w-8 h-8 -mt-2 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 text-white flex items-center justify-center shadow-md">
+          <i data-lucide="plus" class="w-5 h-5"></i>
+        </div>
+        <span class="text-[11px]">Post / Reel</span>
+      </button>
+      <button data-tab="profile" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 font-medium">
+        <i data-lucide="user" class="w-5 h-5"></i>
+        <span class="text-[11px]">Profile</span>
+      </button>
+    </nav>
+
+    <!-- Modal Overlay -->
+    <div id="modalOverlay" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div id="modalContent" class="bg-white w-full max-w-[440px] rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl max-h-[85dvh] overflow-y-auto"></div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 max-w-[90%]">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+      <span id="toastText"></span>
+    </div>
+  </div>
+
+  <script>
+    // App State
+    const state = {
+      activeTab: 'home',
+      mode: 'customer', // 'customer' or 'karigar'
+      selectedArea: 'All',
+      selectedCategory: 'All',
+      womenOnlyFilter: false,
+      verifiedOnlyFilter: false,
+      searchQuery: '',
+      karigarAvailable: true,
+      privacyNumberHidden: true,
+      userIdVerified: true,
+      walletBalance: 60,
+      monthlyPassActive: false,
+      likedReels: {},
+      savedReels: {},
+      pausedReels: {},
+      reportedIds: {},
+      bookings: [
+        {
+          id: 'bk-1',
+          karigarName: 'Ramesh Vishwakarma',
+          skill: 'Plumber',
+          area: 'Kalyanpur',
+          date: 'Aaj, 5:00 PM',
+          status: 'Confirmed',
+          rate: '₹300 visit'
+        }
+      ],
+      areas: ['All', 'Kalyanpur', 'Armapur', 'Kakadeo', 'Swaroop Nagar', 'Gumti No. 5', 'Dada Nagar (Industrial)'],
+      categories: [
+        { id: 'All', label: 'Sabhi', icon: 'layout-grid' },
+        { id: 'Factory Staff', label: 'Factory Staff', icon: 'factory' },
+        { id: 'False Ceiling', label: 'False Ceiling', icon: 'layers' },
+        { id: 'Tiles/Patthar', label: 'Tiles/Patthar', icon: 'grid-2x2' },
+        { id: 'Silai/Boutique', label: 'Silai/Boutique', icon: 'scissors' },
+        { id: 'Beauty/Mehndi', label: 'Beauty/Mehndi', icon: 'sparkles' },
+        { id: 'Home Tiffin', label: 'Home Tiffin', icon: 'utensils' },
+        { id: 'Care/Tuition', label: 'Care/Tuition', icon: 'heart-handshake' },
+        { id: 'Plumber', label: 'Plumber', icon: 'wrench' },
+        { id: 'Electrician', label: 'Electrician', icon: 'zap' },
+        { id: 'Rajmistri', label: 'Rajmistri', icon: 'brick-wall' },
+        { id: 'Painter', label: 'Painter', icon: 'paint-roller' },
+        { id: 'Carpenter', label: 'Carpenter', icon: 'hammer' },
+        { id: 'Helper', label: 'Helper', icon: 'hard-hat' },
+        { id: 'AC/Fridge', label: 'AC/Fridge', icon: 'wind' }
+      ],
+      karigars: [
+        {
+          id: 'k11',
+          name: 'Rajendra Kushwaha',
+          gender: 'male',
+          skill: 'False Ceiling',
+          area: 'Kakadeo',
+          distance: '1.9 km',
+          exp: '9 saal',
+          rating: '4.9',
+          reviews: 47,
+          rate: '₹85/sq.ft se',
+          phone: '+91 98390 12121',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'POP False Ceiling, Gypsum board, PVC panel aur LED cove light design ka kaam.',
+          color: 'from-indigo-500 to-blue-700'
+        },
+        {
+          id: 'k12',
+          name: 'Kamlesh Prajapati',
+          gender: 'male',
+          skill: 'Tiles/Patthar',
+          area: 'Kalyanpur',
+          distance: '1.4 km',
+          exp: '11 saal',
+          rating: '4.8',
+          reviews: 59,
+          rate: '₹900/din',
+          phone: '+91 98390 34343',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Floor tiles, granite kitchen slab, marble patthar ghisai aur bathroom wall tiles.',
+          color: 'from-stone-600 to-stone-800'
+        },
+        {
+          id: 'k13',
+          name: 'Vikram Singh & Team',
+          gender: 'male',
+          skill: 'Factory Staff',
+          area: 'Dada Nagar (Industrial)',
+          distance: '4.1 km',
+          exp: '7 saal',
+          rating: '4.8',
+          reviews: 36,
+          rate: '₹12,000/mahina',
+          phone: '+91 98390 56565',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Machine operator, packing staff, loading/unloading aur factory helper (Male/Female team).',
+          color: 'from-cyan-600 to-teal-700'
+        },
+        {
+          id: 'k14',
+          name: 'Rekha Devi',
+          gender: 'female',
+          skill: 'Factory Staff',
+          area: 'Armapur',
+          distance: '2.0 km',
+          exp: '5 saal',
+          rating: '4.9',
+          reviews: 41,
+          rate: '₹10,500/mahina',
+          phone: '+91 98390 78787',
+          numberProtected: true,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Garment stitching operator, quality checking aur factory packing ka anubhav.',
+          color: 'from-rose-500 to-pink-600'
+        },
+        {
+          id: 'k7',
+          name: 'Pooja Verma',
+          gender: 'female',
+          skill: 'Beauty/Mehndi',
+          area: 'Kakadeo',
+          distance: '1.5 km',
+          exp: '5 saal',
+          rating: '4.9',
+          reviews: 78,
+          rate: '₹400 se shuru',
+          phone: '+91 98390 55112',
+          numberProtected: true,
+          womenOnlyCustomers: true,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Bridal mehndi, ghar par facial, waxing aur party makeup (Sirf Mahilaon ke liye).',
+          color: 'from-pink-500 to-rose-600'
+        },
+        {
+          id: 'k8',
+          name: 'Rukhsar Begum',
+          gender: 'female',
+          skill: 'Silai/Boutique',
+          area: 'Kalyanpur',
+          distance: '1.1 km',
+          exp: '7 saal',
+          rating: '4.8',
+          reviews: 51,
+          rate: '₹250 silai',
+          phone: '+91 98390 33441',
+          numberProtected: true,
+          womenOnlyCustomers: true,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Designer blouse, salwar suit, pico-fall aur turant kapde alteration.',
+          color: 'from-fuchsia-500 to-purple-600'
+        },
+        {
+          id: 'k9',
+          name: 'Sunita Mishra',
+          gender: 'female',
+          skill: 'Home Tiffin',
+          area: 'Armapur',
+          distance: '1.8 km',
+          exp: '6 saal',
+          rating: '4.9',
+          reviews: 64,
+          rate: '₹80/tiffin',
+          phone: '+91 98390 88221',
+          numberProtected: true,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Shuddh ghar jaisa khana, monthly tiffin service aur homemade achar-papad.',
+          color: 'from-amber-500 to-rose-500'
+        },
+        {
+          id: 'k10',
+          name: 'Anjali Tiwari',
+          gender: 'female',
+          skill: 'Care/Tuition',
+          area: 'Swaroop Nagar',
+          distance: '3.2 km',
+          exp: '4 saal',
+          rating: '4.7',
+          reviews: 29,
+          rate: '₹600/din',
+          phone: '+91 98390 71234',
+          numberProtected: true,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Bachchon ki dekhbhal (baby care), buzurgon ki seva aur Class 1–8 home tuition.',
+          color: 'from-teal-500 to-emerald-600'
+        },
+        {
+          id: 'k1',
+          name: 'Ramesh Vishwakarma',
+          gender: 'male',
+          skill: 'Plumber',
+          area: 'Kalyanpur',
+          distance: '1.2 km',
+          exp: '8 saal',
+          rating: '4.8',
+          reviews: 42,
+          rate: '₹300 visit',
+          phone: '+91 98390 11223',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Bathroom fitting, CPVC/UPVC pipe line, motor aur tanki installation ka poora kaam.',
+          color: 'from-sky-500 to-blue-600'
+        },
+        {
+          id: 'k2',
+          name: 'Salim Khan',
+          gender: 'male',
+          skill: 'Electrician',
+          area: 'Armapur',
+          distance: '2.1 km',
+          exp: '6 saal',
+          rating: '4.9',
+          reviews: 65,
+          rate: '₹250 visit',
+          phone: '+91 98390 44556',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'House wiring, inverter fitting, MCB board aur fan/cooler repair.',
+          color: 'from-amber-500 to-orange-600'
+        },
+        {
+          id: 'k3',
+          name: 'Mahesh Pal',
+          gender: 'male',
+          skill: 'Rajmistri',
+          area: 'Kakadeo',
+          distance: '3.0 km',
+          exp: '12 saal',
+          rating: '4.7',
+          reviews: 31,
+          rate: '₹800/din',
+          phone: '+91 98390 77889',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Tiles, plaster, chhat aur naye makaan ka mazboot kaam.',
+          color: 'from-rose-500 to-red-600'
+        },
+        {
+          id: 'k4',
+          name: 'Deepak Sharma',
+          gender: 'male',
+          skill: 'Painter',
+          area: 'Swaroop Nagar',
+          distance: '4.4 km',
+          exp: '5 saal',
+          rating: '4.6',
+          reviews: 28,
+          rate: '₹650/din',
+          phone: '+91 98390 22334',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: false,
+          bio: 'Putty, primer, Royal emulsion aur 3D wall texture painting.',
+          color: 'from-violet-500 to-purple-600'
+        },
+        {
+          id: 'k5',
+          name: 'Imran Ansari',
+          gender: 'male',
+          skill: 'Carpenter',
+          area: 'Gumti No. 5',
+          distance: '3.8 km',
+          exp: '9 saal',
+          rating: '4.8',
+          reviews: 54,
+          rate: '₹750/din',
+          phone: '+91 98390 66778',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: true,
+          kycLevel: 'ID + Selfie Verified',
+          available: true,
+          bio: 'Modular kitchen, wooden almirah, darwaze aur furniture repair.',
+          color: 'from-emerald-500 to-teal-600'
+        },
+        {
+          id: 'k6',
+          name: 'Suresh Kumar',
+          gender: 'male',
+          skill: 'Helper',
+          area: 'Kalyanpur',
+          distance: '0.9 km',
+          exp: '4 saal',
+          rating: '4.5',
+          reviews: 19,
+          rate: '₹500/din',
+          phone: '+91 98390 99001',
+          numberProtected: false,
+          womenOnlyCustomers: false,
+          verified: false,
+          kycLevel: 'Phone Only (ID Pending)',
+          available: true,
+          bio: 'Shifting, samaan uthana, construction helper aur safai ka kaam.',
+          color: 'from-slate-600 to-slate-800'
+        }
+      ],
+      jobs: [
+        {
+          id: 'j6',
+          title: 'Factory Hiring: 8 Packing aur Stitching Staff chahiye (Male/Female)',
+          category: 'Factory Staff',
+          area: 'Dada Nagar (Industrial)',
+          budget: '₹11,000 - ₹14,000/mahina',
+          postedBy: 'Kanpur Garment & Pack Pvt Ltd',
+          time: '5 min pehle',
+          urgent: true,
+          womenOnly: false,
+          isFactoryBulk: true
+        },
+        {
+          id: 'j7',
+          title: '2 kamron mein POP False Ceiling aur LED light fitting',
+          category: 'False Ceiling',
+          area: 'Kakadeo',
+          budget: '₹18,000 - ₹22,000',
+          postedBy: 'Anurag Verma',
+          time: '20 min pehle',
+          urgent: false,
+          womenOnly: false,
+          isFactoryBulk: false
+        },
+        {
+          id: 'j4',
+          title: 'Shadi ke liye 4 haathon par bridal mehndi lagwani hai',
+          category: 'Beauty/Mehndi',
+          area: 'Kakadeo',
+          budget: '₹1,200 - ₹1,800',
+          postedBy: 'Priya Singh',
+          time: '10 min pehle',
+          urgent: true,
+          womenOnly: true,
+          isFactoryBulk: false
+        },
+        {
+          id: 'j5',
+          title: '3 designer blouse aur 2 suit silwane hain',
+          category: 'Silai/Boutique',
+          area: 'Kalyanpur',
+          budget: '₹900 - ₹1,200',
+          postedBy: 'Neha Bajpai',
+          time: '35 min pehle',
+          urgent: false,
+          womenOnly: true,
+          isFactoryBulk: false
+        },
+        {
+          id: 'j1',
+          title: 'Kitchen sink pipe leakage theek karwana hai',
+          category: 'Plumber',
+          area: 'Kalyanpur',
+          budget: '₹300 - ₹500',
+          postedBy: 'Amit Tiwari',
+          time: '15 min pehle',
+          urgent: true,
+          womenOnly: false,
+          isFactoryBulk: false
+        },
+        {
+          id: 'j2',
+          title: '2 kamron mein inverter aur fan connection',
+          category: 'Electrician',
+          area: 'Armapur',
+          budget: '₹600 - ₹900',
+          postedBy: 'Sunita Devi',
+          time: '1 ghante pehle',
+          urgent: false,
+          womenOnly: false,
+          isFactoryBulk: false
+        },
+        {
+          id: 'j3',
+          title: 'Shop shifting ke liye 2 helpers chahiye',
+          category: 'Helper',
+          area: 'Kakadeo',
+          budget: '₹500/vyakti',
+          postedBy: 'Rajesh Gupta',
+          time: '2 ghante pehle',
+          urgent: true,
+          womenOnly: false,
+          isFactoryBulk: false
+        }
+      ],
+      reels: [
+        {
+          id: 'r7',
+          karigarId: 'k11',
+          karigarName: 'Rajendra Kushwaha',
+          skill: 'False Ceiling',
+          area: 'Kakadeo',
+          title: 'Modern POP False Ceiling + Warm LED Light Design 22 Sec mein',
+          duration: '0:22',
+          likes: 612,
+          views: '5.1K',
+          bgGradient: 'from-slate-900 via-indigo-950 to-blue-900',
+          accentColor: 'text-indigo-400',
+          emoji: '🏛️',
+          badge: 'False Ceiling'
+        },
+        {
+          id: 'r8',
+          karigarId: 'k12',
+          karigarName: 'Kamlesh Prajapati',
+          skill: 'Tiles/Patthar',
+          area: 'Kalyanpur',
+          title: 'Granite Kitchen Countertop & Mirror-Finish Floor Tiles Fitting',
+          duration: '0:26',
+          likes: 534,
+          views: '4.2K',
+          bgGradient: 'from-slate-900 via-stone-900 to-zinc-800',
+          accentColor: 'text-amber-300',
+          emoji: '🪨',
+          badge: 'Tiles & Patthar'
+        },
+        {
+          id: 'r5',
+          karigarId: 'k7',
+          karigarName: 'Pooja Verma',
+          skill: 'Beauty/Mehndi',
+          area: 'Kakadeo',
+          title: 'Dulhan Mehndi ka Naya Arabic & Mandala Design — 25 Sec Demo',
+          duration: '0:25',
+          likes: 892,
+          views: '8.4K',
+          bgGradient: 'from-slate-900 via-pink-950 to-rose-900',
+          accentColor: 'text-pink-400',
+          emoji: '💅',
+          badge: 'Mahila Hunar'
+        },
+        {
+          id: 'r6',
+          karigarId: 'k8',
+          karigarName: 'Rukhsar Begum',
+          skill: 'Silai/Boutique',
+          area: 'Kalyanpur',
+          title: 'Perfect Boat-Neck Blouse Cutting & Stitching Tips',
+          duration: '0:27',
+          likes: 745,
+          views: '5.9K',
+          bgGradient: 'from-slate-900 via-fuchsia-950 to-purple-900',
+          accentColor: 'text-fuchsia-400',
+          emoji: '🪡',
+          badge: 'Boutique Special'
+        },
+        {
+          id: 'r1',
+          karigarId: 'k1',
+          karigarName: 'Ramesh Vishwakarma',
+          skill: 'Plumber',
+          area: 'Kalyanpur',
+          title: 'Concealed Bathroom Pipe Fitting — Zero Leakage Guarantee',
+          duration: '0:24',
+          likes: 342,
+          views: '2.1K',
+          bgGradient: 'from-slate-900 via-sky-950 to-blue-900',
+          accentColor: 'text-sky-400',
+          emoji: '🔧',
+          badge: 'Live Kaam Demo'
+        },
+        {
+          id: 'r2',
+          karigarId: 'k2',
+          karigarName: 'Salim Khan',
+          skill: 'Electrician',
+          area: 'Armapur',
+          title: 'Neat MCB Distribution Box Wiring (Inverter + AC Load)',
+          duration: '0:19',
+          likes: 518,
+          views: '4.8K',
+          bgGradient: 'from-slate-900 via-amber-950 to-orange-900',
+          accentColor: 'text-amber-400',
+          emoji: '⚡',
+          badge: 'Top Rated'
+        },
+        {
+          id: 'r3',
+          karigarId: 'k5',
+          karigarName: 'Imran Ansari',
+          skill: 'Carpenter',
+          area: 'Gumti No. 5',
+          title: 'Hydraulic Modular Kitchen Basket Fitting 20 Seconds mein dekhein',
+          duration: '0:28',
+          likes: 689,
+          views: '6.3K',
+          bgGradient: 'from-slate-900 via-emerald-950 to-teal-900',
+          accentColor: 'text-emerald-400',
+          emoji: '🪚',
+          badge: 'Trending'
+        },
+        {
+          id: 'r4',
+          karigarId: 'k4',
+          karigarName: 'Deepak Sharma',
+          skill: 'Painter',
+          area: 'Swaroop Nagar',
+          title: 'Saste budget mein Royal 3D Wall Texture Design',
+          duration: '0:22',
+          likes: 274,
+          views: '1.9K',
+          bgGradient: 'from-slate-900 via-purple-950 to-violet-900',
+          accentColor: 'text-violet-400',
+          emoji: '🎨',
+          badge: 'Before & After'
+        }
+      ]
+    };
+
+    // Helpers
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('hidden');
+      lucide.createIcons();
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2800);
+    }
+
+    function closeModal() {
+      document.getElementById('modalOverlay').classList.add('hidden');
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modalOverlay');
+      const content = document.getElementById('modalContent');
+      content.innerHTML = html;
+      overlay.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    // Mode Switching
+    function setMode(mode) {
+      state.mode = mode;
+      const cBtn = document.getElementById('modeCustomerBtn');
+      const kBtn = document.getElementById('modeKarigarBtn');
+      if (mode === 'customer') {
+        cBtn.className = 'px-2.5 py-1.5 rounded-md bg-white text-orange-600 shadow-sm transition';
+        kBtn.className = 'px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+      } else {
+        kBtn.className = 'px-2.5 py-1.5 rounded-md bg-white text-orange-600 shadow-sm transition';
+        cBtn.className = 'px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+      }
+      render();
+    }
+
+    document.getElementById('modeCustomerBtn').addEventListener('click', () => setMode('customer'));
+    document.getElementById('modeKarigarBtn').addEventListener('click', () => setMode('karigar'));
+
+    // Area Picker Modal
+    document.getElementById('areaBtn').addEventListener('click', () => {
+      const items = state.areas.map(a => `
+        <button data-pick-area="${a}" class="w-full text-left px-4 py-3 rounded-xl border ${state.selectedArea === a ? 'border-orange-500 bg-orange-50 text-orange-700 font-semibold' : 'border-slate-200 text-slate-700 hover:bg-slate-50'} flex items-center justify-between mb-2">
+          <span>${a === 'All' ? 'Kanpur (Sabhi Ilake)' : a}</span>
+          ${state.selectedArea === a ? '<i data-lucide="check" class="w-4 h-4 text-orange-600"></i>' : ''}
+        </button>
+      `).join('');
+
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-slate-900">Apna Ilaka Chunein</h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <div>${items}</div>
+      `);
+
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.querySelectorAll('[data-pick-area]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedArea = btn.dataset.pickArea;
+          document.getElementById('selectedAreaLabel').textContent =
+            state.selectedArea === 'All' ? 'Kanpur (Sabhi Ilake)' : state.selectedArea;
+          closeModal();
+          render();
+        });
+      });
+    });
+
+    // Tab Navigation
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    function updateNavStyles() {
+      const header = document.getElementById('mainHeader');
+      header.style.display = state.activeTab === 'reels' ? 'none' : 'block';
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isPost = btn.dataset.tab === 'post';
+        if (btn.dataset.tab === state.activeTab) {
+          btn.classList.remove('text-slate-500', 'font-medium');
+          btn.classList.add('text-orange-600', 'font-semibold');
+        } else {
+          btn.classList.remove('text-orange-600', 'font-semibold');
+          btn.classList.add('text-slate-500', 'font-medium');
+        }
+        if (isPost) {
+          btn.classList.toggle('text-orange-600', state.activeTab === 'post');
+        }
+      });
+    }
+
+    // Report Fake ID Modal
+    function openReportModal(itemId, itemName) {
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-rose-700 flex items-center gap-1.5">
+            <i data-lucide="flag" class="w-4 h-4"></i> Fake ID / Fraud Report Karein
+          </h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <p class="text-xs text-slate-600 mb-3">Aap <b>${itemName}</b> ke khilaf shikayat darj kar rahe hain. Fake ID pakde jaane par account aur phone number hamesha ke liye block kar diya jaata hai.</p>
+        <form id="reportForm" class="space-y-2.5">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 text-xs cursor-pointer hover:bg-slate-50">
+            <input type="radio" name="reason" value="Fake Photo ya Naam" checked /> Fake Photo, Naam ya Nakli ID
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 text-xs cursor-pointer hover:bg-slate-50">
+            <input type="radio" name="reason" value="Advance Paise Maangna" /> Kaam se pehle advance paise maang raha hai
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 text-xs cursor-pointer hover:bg-slate-50">
+            <input type="radio" name="reason" value="Galat Vyavhar" /> Galat number ya galat vyavhar
+          </label>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700 mt-2">
+            Report Submit Karein
+          </button>
+        </form>
+      `);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('reportForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.reportedIds[itemId] = true;
+        closeModal();
+        showToast(`${itemName} par Fake ID report darj ho gayi — Team turant check karegi!`);
+        render();
+      });
+    }
+
+    // KYC / ID Verification Modal
+    function openKycModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-900">3-Step Sakht ID Verification</h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <div class="space-y-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+            <span><b>1. Mobile OTP Check</b><br><span class="text-slate-600">Ek SIM par sirf ek hi account banega</span></span>
+            <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Done ✓</span>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+            <span><b>2. Aadhaar / Govt ID</b><br><span class="text-slate-600">Duplicate Aadhaar turant block hota hai</span></span>
+            <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Done ✓</span>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+            <span><b>3. Live Selfie Match</b><br><span class="text-slate-600">Aankh jhapkane (Liveness) ke saath photo match</span></span>
+            <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Done ✓</span>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900">
+            <b>Zero-Tolerance Niyam:</b> Fake ID, galat photo ya fraud report aane par device IMEI aur phone number permanently ban ho jaata hai.
+          </div>
+        </div>
+      `);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    }
+
+    // Wallet & Monthly Pass Modal
+    function openWalletModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="wallet" class="w-4 h-4 text-orange-600"></i> HunarSetu Wallet & Pass
+          </h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-900 text-white mb-4 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] text-slate-300">Maujooda Wallet Balance</p>
+            <p class="text-2xl font-extrabold mt-0.5">₹${state.walletBalance}</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${state.monthlyPassActive ? 'bg-emerald-500 text-white' : 'bg-white/15 text-slate-200'}">
+            ${state.monthlyPassActive ? 'Monthly Pass Active ✓' : '₹20 / Booking Fee'}
+          </span>
+        </div>
+        <div class="space-y-2.5">
+          <button id="add100Btn" class="w-full p-3.5 rounded-xl border border-slate-200 hover:border-orange-500 bg-white text-left flex items-center justify-between">
+            <div>
+              <p class="text-sm font-bold text-slate-900">Wallet mein ₹100 Add Karein</p>
+              <p class="text-xs text-slate-500">5 bookings (₹20 per order) ke liye kaafi</p>
+            </div>
+            <span class="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-bold">+ ₹100</span>
+          </button>
+          <button id="buyPassBtn" class="w-full p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-left flex items-center justify-between">
+            <div>
+              <p class="text-sm font-extrabold text-emerald-950">₹99 Unlimited Monthly Pass</p>
+              <p class="text-xs text-emerald-800">30 din tak zero booking fee — sabhi orders free</p>
+            </div>
+            <span class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">${state.monthlyPassActive ? 'Active ✓' : '₹99 Lein'}</span>
+          </button>
+        </div>
+      `);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('add100Btn').addEventListener('click', () => {
+        state.walletBalance += 100;
+        closeModal();
+        showToast(`Wallet mein ₹100 add ho gaye! Naya balance: ₹${state.walletBalance}`);
+        render();
+      });
+      document.getElementById('buyPassBtn').addEventListener('click', () => {
+        if (state.monthlyPassActive) {
+          showToast('Aapka ₹99 Monthly Pass pehle se Active hai!');
+        } else {
+          state.monthlyPassActive = true;
+          showToast('Badhai ho! ₹99 Unlimited Monthly Pass chalu ho gaya!');
+        }
+        closeModal();
+        render();
+      });
+    }
+
+    // Booking / Call Modals
+    function openBookModal(karigarId) {
+      const k = state.karigars.find(x => x.id === karigarId);
+      if (!k) return;
+      const callLabel = k.numberProtected ? 'Safe Call (Number Surakshit)' : `Call (${k.phone.slice(-5)})`;
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-900">Karigar Book Karein</h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200 mb-3">
+          <div class="w-11 h-11 rounded-full bg-gradient-to-br ${k.color} text-white font-bold flex items-center justify-center shrink-0">
+            ${k.name.charAt(0)}
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-slate-900 text-sm truncate">${k.name}</p>
+            <p class="text-xs text-slate-500">${k.skill} • ${k.area} • ${k.rate}</p>
+          </div>
+        </div>
+        ${!k.verified ? `
+          <div class="mb-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-900 flex items-center gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+            <span>Savdhan: Is karigar ka Aadhaar/Selfie verification abhi pending hai. Advance paise na dein.</span>
+          </div>
+        ` : ''}
+        ${k.numberProtected ? `
+          <div class="mb-3 px-3 py-2 rounded-xl bg-pink-50 border border-pink-200 text-[11px] text-pink-800 flex items-center gap-2">
+            <i data-lucide="shield-check" class="w-4 h-4 text-pink-600 shrink-0"></i>
+            <span>Privacy Suraksha: Mahila karigar ka number booking confirm hone ke baad hi safe app call se judega.</span>
+          </div>
+        ` : ''}
+        <form id="bookingForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kaam kab karwana hai?</label>
+            <select id="bkTime" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              <option value="Aaj, Turant (2 ghante mein)">Aaj, Turant (2 ghante mein)</option>
+              <option value="Aaj Shaam (5:00 PM)">Aaj Shaam (5:00 PM)</option>
+              <option value="Kal Subah (10:00 AM)">Kal Subah (10:00 AM)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Aapka Pata / Mohalla / Factory</label>
+            <input id="bkAddress" type="text" required placeholder="Jaise: House 42, Kalyanpur ya Dada Nagar Factory" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kaam ki Jaankari</label>
+            <textarea id="bkNote" rows="2" placeholder="Kya kaam hai, thoda likhein..." class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></textarea>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" id="callDirectBtn" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 hover:bg-slate-50">
+              <i data-lucide="phone" class="w-4 h-4 text-emerald-600"></i> ${callLabel}
+            </button>
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-orange-600 text-white font-semibold text-sm hover:bg-orange-700">
+              Booking Pakki Karein
+            </button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('callDirectBtn').addEventListener('click', () => {
+        if (k.numberProtected) {
+          showToast(`${k.name} ko App Safe Call (bina number dikhaye) lagaya ja raha hai...`);
+        } else {
+          showToast(`${k.name} (${k.phone}) par call lagaya ja raha hai...`);
+        }
+        closeModal();
+      });
+      document.getElementById('bookingForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const time = document.getElementById('bkTime').value;
+        state.bookings.unshift({
+          id: 'bk-' + Date.now(),
+          karigarName: k.name,
+          skill: k.skill,
+          area: k.area,
+          date: time,
+          status: 'Confirmed',
+          rate: k.rate
+        });
+        closeModal();
+        showToast(`${k.name} ki booking confirm ho gayi!`);
+      });
+    }
+
+    // Render Home
+    function renderHome(container) {
+      if (state.mode === 'karigar') {
+        const filteredJobs = state.jobs.filter(j => {
+          const areaOk = state.selectedArea === 'All' || j.area === state.selectedArea;
+          const catOk = state.selectedCategory === 'All' || j.category === state.selectedCategory;
+          const q = state.searchQuery.toLowerCase();
+          const qOk = !q || j.title.toLowerCase().includes(q) || j.category.toLowerCase().includes(q) || j.postedBy.toLowerCase().includes(q);
+          return areaOk && catOk && qOk;
+        });
+
+        container.innerHTML = `
+          <div class="p-4 space-y-4">
+            <!-- Karigar Wallet & Monthly Pass Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl ${state.walletBalance < 20 && !state.monthlyPassActive ? 'bg-rose-100 text-rose-600' : 'bg-orange-100 text-orange-600'} flex items-center justify-center shrink-0">
+                  <i data-lucide="wallet" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-slate-900">
+                    Wallet: ₹${state.walletBalance}
+                    ${state.monthlyPassActive ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px]">Pass Active</span>' : ''}
+                  </p>
+                  <p class="text-[11px] ${state.walletBalance < 20 && !state.monthlyPassActive ? 'text-rose-600 font-semibold' : 'text-slate-500'}">
+                    ${state.monthlyPassActive ? 'Unlimited orders unlocked' : (state.walletBalance < 20 ? 'Balance kam hai — Naye orders locked!' : '₹20/order fee (ya ₹99 Pass lein)')}
+                  </p>
+                </div>
+              </div>
+              <button id="openWalletBtn" class="px-3 py-1.5 rounded-xl bg-orange-600 text-white text-xs font-bold shrink-0 hover:bg-orange-700">
+                + Recharge
+              </button>
+            </div>
+
+            <!-- Karigar Status Banner -->
+            <div class="bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-4 text-white flex items-center justify-between shadow-md">
+              <div>
+                <p class="text-xs text-slate-300 font-medium">Aapka Karigar Status</p>
+                <p class="text-sm font-bold mt-0.5">${state.karigarAvailable ? '🟢 Aap Kaam ke Liye Available Hain' : '🔴 Abhi Busy Hain'}</p>
+              </div>
+              <button id="toggleAvailBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold ${state.karigarAvailable ? 'bg-emerald-500 text-white' : 'bg-slate-600 text-slate-200'}">
+                ${state.karigarAvailable ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <!-- Search -->
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+              <input id="searchInput" type="text" value="${state.searchQuery}" placeholder="Factory job, False Ceiling, Tiles ya Kaam dhoondhein..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:border-orange-500" />
+            </div>
+
+            <!-- Categories -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${state.categories.map(c => `
+                <button data-cat="${c.id}" class="cat-chip shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.selectedCategory === c.id ? 'bg-orange-600 text-white border-orange-600' : 'bg-white text-slate-700 border-slate-200'}">
+                  <i data-lucide="${c.icon}" class="w-3.5 h-3.5"></i>
+                  <span>${c.label}</span>
+                </button>
+              `).join('')}
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2.5">
+                <h2 class="text-sm font-bold text-slate-900">Nazdeeki Kaam & Factory Orders (${filteredJobs.length})</h2>
+                <span class="text-xs text-orange-600 font-semibold">Seedha Sampark</span>
+              </div>
+              <div class="space-y-3">
+                ${filteredJobs.length === 0 ? `<div class="text-center py-8 bg-white rounded-2xl border border-slate-200 text-sm text-slate-500">Is filter mein abhi koi kaam nahi mila.</div>` :
+                  filteredJobs.map(j => {
+                    const isReported = !!state.reportedIds[j.id];
+                    return `
+                    <div class="bg-white p-4 rounded-2xl border ${j.isFactoryBulk ? 'border-cyan-300 bg-cyan-50/20' : 'border-slate-200'} shadow-xs space-y-2.5">
+                      <div class="flex items-start justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${j.isFactoryBulk ? 'bg-cyan-100 text-cyan-800 border border-cyan-300' : 'bg-orange-50 text-orange-700 border border-orange-200'}">${j.category}</span>
+                          ${j.isFactoryBulk ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white">Factory Bulk Hiring</span>' : ''}
+                          ${j.womenOnly ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">Sirf Mahila Karigar</span>' : ''}
+                          ${isReported ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">Reported (Under Check)</span>' : ''}
+                        </div>
+                        ${j.urgent ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600">Urgent</span>' : ''}
+                      </div>
+                      <h3 class="font-bold text-slate-900 text-sm">${j.title}</h3>
+                      <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <span class="flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i> ${j.area}</span>
+                        <span class="flex items-center gap-1 font-semibold text-emerald-700"><i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> ${j.budget}</span>
+                        <span>• ${j.time}</span>
+                      </div>
+                      <div class="pt-1 flex items-center justify-between border-t border-slate-100 gap-2">
+                        <span class="text-xs text-slate-600 truncate">Post kiya: <b>${j.postedBy}</b></span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <button data-report-id="${j.id}" data-report-name="${j.postedBy}" class="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200" title="Fake Job Report Karein">
+                            <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button data-apply-job="${j.id}" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-orange-600 transition">
+                            Kaam Lein / Call
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  `}).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('toggleAvailBtn').addEventListener('click', () => {
+          state.karigarAvailable = !state.karigarAvailable;
+          showToast(state.karigarAvailable ? 'Ab aapka status Available hai' : 'Status Busy set ho gaya');
+          render();
+        });
+        document.getElementById('openWalletBtn').addEventListener('click', openWalletModal);
+        document.querySelectorAll('[data-apply-job]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const job = state.jobs.find(x => x.id === btn.dataset.applyJob);
+            if (state.monthlyPassActive) {
+              showToast(`Pass Active! ${job.postedBy} se sampark joda gaya (₹0 fee)`);
+            } else if (state.walletBalance >= 20) {
+              state.walletBalance -= 20;
+              showToast(`₹20 booking fee kati — ${job.postedBy} ko interest bheja gaya! (Balance: ₹${state.walletBalance})`);
+              render();
+            } else {
+              showToast('Balance ₹20 se kam hai! Kaam lene ke liye Wallet recharge karein.');
+              openWalletModal();
+            }
+          });
+        });
+      } else {
+        // Customer / Factory Mode
+        const filtered = state.karigars.filter(k => {
+          const areaOk = state.selectedArea === 'All' || k.area === state.selectedArea;
+          const catOk = state.selectedCategory === 'All' || k.skill === state.selectedCategory;
+          const womenOk = !state.womenOnlyFilter || k.gender === 'female';
+          const verOk = !state.verifiedOnlyFilter || k.verified;
+          const q = state.searchQuery.toLowerCase();
+          const qOk = !q || k.name.toLowerCase().includes(q) || k.skill.toLowerCase().includes(q) || k.bio.toLowerCase().includes(q);
+          return areaOk && catOk && womenOk && verOk && qOk;
+        });
+
+        container.innerHTML = `
+          <div class="p-4 space-y-4">
+            <!-- Hero Promo Banner -->
+            <div class="bg-gradient-to-r from-orange-500 to-amber-600 rounded-2xl p-4 text-white shadow-md flex items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] uppercase tracking-wider font-bold text-orange-100">Ghar, Dukaan ya Factory</p>
+                <h2 class="text-base font-extrabold leading-snug mt-0.5">Verified Karigar aur Staff Chunein</h2>
+                <button id="goReelsBannerBtn" class="mt-2.5 inline-flex items-center gap-1.5 bg-white text-orange-600 px-3 py-1.5 rounded-lg text-xs font-bold shadow-xs">
+                  <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Kaam Reels Dekhein
+                </button>
+              </div>
+              <div class="text-4xl animate-float">🛠️</div>
+            </div>
+
+            <!-- Search + Quick Safety Filters -->
+            <div class="space-y-2">
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                <input id="searchInput" type="text" value="${state.searchQuery}" placeholder="False Ceiling, Tiles, Factory Staff, Silai..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:border-orange-500" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button id="womenFilterToggle" class="flex items-center justify-between px-3 py-2 rounded-xl border text-left transition ${state.womenOnlyFilter ? 'bg-pink-600 text-white border-pink-600' : 'bg-pink-50 text-pink-900 border-pink-200'}">
+                  <span class="text-[11px] font-bold leading-tight">Sirf Mahila Karigar</span>
+                  <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-white/20">${state.womenOnlyFilter ? 'ON' : 'OFF'}</span>
+                </button>
+                <button id="verifiedFilterToggle" class="flex items-center justify-between px-3 py-2 rounded-xl border text-left transition ${state.verifiedOnlyFilter ? 'bg-blue-600 text-white border-blue-600' : 'bg-blue-50 text-blue-900 border-blue-200'}">
+                  <span class="text-[11px] font-bold leading-tight">ID + Selfie Verified</span>
+                  <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-white/20">${state.verifiedOnlyFilter ? 'ON' : 'OFF'}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Category Chips -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${state.categories.map(c => `
+                <button data-cat="${c.id}" class="cat-chip shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.selectedCategory === c.id ? 'bg-orange-600 text-white border-orange-600' : 'bg-white text-slate-700 border-slate-200'}">
+                  <i data-lucide="${c.icon}" class="w-3.5 h-3.5"></i>
+                  <span>${c.label}</span>
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Karigar Cards -->
+            <div>
+              <div class="flex items-center justify-between mb-2.5">
+                <h2 class="text-sm font-bold text-slate-900">Bharosemand Karigar & Staff (${filtered.length})</h2>
+                <span class="text-xs text-slate-500">Nazdeeki pehle</span>
+              </div>
+              <div class="space-y-3">
+                ${filtered.length === 0 ? `<div class="text-center py-8 bg-white rounded-2xl border border-slate-200 text-sm text-slate-500">Koi karigar nahi mila. Dusra filter chunein.</div>` :
+                  filtered.map(k => {
+                    const isReported = !!state.reportedIds[k.id];
+                    return `
+                    <div class="bg-white p-3.5 rounded-2xl border ${isReported ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'} shadow-xs">
+                      <div class="flex gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${k.color} text-white font-extrabold text-lg flex items-center justify-center shrink-0">
+                          ${k.name.charAt(0)}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center justify-between gap-1">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                              <h3 class="font-bold text-slate-900 text-sm truncate">${k.name}</h3>
+                              ${k.verified ? '<i data-lucide="badge-check" class="w-4 h-4 text-blue-500 shrink-0" title="ID + Selfie Verified"></i>' : ''}
+                            </div>
+                            <span class="text-xs font-bold text-amber-600 flex items-center gap-0.5 shrink-0">★ ${k.rating}</span>
+                          </div>
+                          <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <p class="text-xs text-slate-600 font-medium">${k.skill} • ${k.exp}</p>
+                            ${k.verified
+                              ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">ID + Selfie ✓</span>`
+                              : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">ID Pending (Savdhan)</span>`}
+                            ${k.womenOnlyCustomers ? '<span class="px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 text-[10px] font-bold">Women-Only</span>' : ''}
+                            ${isReported ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">Flagged Fake</span>' : ''}
+                          </div>
+                          <div class="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
+                            <span class="flex items-center gap-0.5"><i data-lucide="map-pin" class="w-3 h-3 text-orange-500"></i> ${k.area} (${k.distance})</span>
+                            <span class="${k.available ? 'text-emerald-600 font-semibold' : 'text-rose-500 font-semibold'}">
+                              • ${k.available ? 'Available' : 'Busy'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <p class="text-xs text-slate-500 mt-2.5 line-clamp-2">${k.bio}</p>
+                      <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div>
+                          <span class="text-[10px] text-slate-400 block">Shuruati Rate</span>
+                          <span class="text-sm font-extrabold text-slate-900">${k.rate}</span>
+                        </div>
+                        <div class="flex gap-1.5">
+                          <button data-report-id="${k.id}" data-report-name="${k.name}" class="p-1.5 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200" title="Fake ID Report Karein">
+                            <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button data-call-id="${k.id}" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 flex items-center gap-1">
+                            <i data-lucide="${k.numberProtected ? 'shield' : 'phone'}" class="w-3.5 h-3.5 ${k.numberProtected ? 'text-pink-600' : 'text-emerald-600'}"></i>
+                            ${k.numberProtected ? 'Safe Call' : 'Call'}
+                          </button>
+                          <button data-book-id="${k.id}" class="px-3 py-1.5 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700">
+                            Book Karein
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  `}).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+
+        const bannerBtn = document.getElementById('goReelsBannerBtn');
+        if (bannerBtn) {
+          bannerBtn.addEventListener('click', () => {
+            state.activeTab = 'reels';
+            render();
+          });
+        }
+        document.getElementById('womenFilterToggle').addEventListener('click', () => {
+          state.womenOnlyFilter = !state.womenOnlyFilter;
+          showToast(state.womenOnlyFilter ? 'Ab sirf Mahila Karigar dikh rahi hain' : 'Sabhi karigar dikhaye ja rahe hain');
+          render();
+        });
+        document.getElementById('verifiedFilterToggle').addEventListener('click', () => {
+          state.verifiedOnlyFilter = !state.verifiedOnlyFilter;
+          showToast(state.verifiedOnlyFilter ? 'Sirf ID + Selfie Verified karigar dikh rahe hain' : 'Sabhi profiles dikh rahi hain');
+          render();
+        });
+        document.querySelectorAll('[data-book-id]').forEach(btn => {
+          btn.addEventListener('click', () => openBookModal(btn.dataset.bookId));
+        });
+        document.querySelectorAll('[data-call-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const k = state.karigars.find(x => x.id === btn.dataset.callId);
+            if (k.numberProtected) {
+              showToast(`${k.name} se Safe App Call joda ja raha hai (Number Surakshit)...`);
+            } else {
+              showToast(`${k.name} (${k.phone}) par call lagaya ja raha hai...`);
+            }
+          });
+        });
+      }
+
+      // Shared listeners (report, search, category)
+      document.querySelectorAll('[data-report-id]').forEach(btn => {
+        btn.addEventListener('click', () => openReportModal(btn.dataset.reportId, btn.dataset.reportName));
+      });
+
+      const sInput = document.getElementById('searchInput');
+      if (sInput) {
+        sInput.addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderHome(container);
+          const newIn = document.getElementById('searchInput');
+          newIn.focus();
+          newIn.setSelectionRange(state.searchQuery.length, state.searchQuery.length);
+        });
+      }
+      document.querySelectorAll('.cat-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCategory = btn.dataset.cat;
+          render();
+        });
+      });
+    }
+
+    // Render Reels Tab
+    function renderReels(container) {
+      container.innerHTML = `
+        <div class="reels-container no-scrollbar bg-black">
+          ${state.reels.map(r => {
+            const isLiked = !!state.likedReels[r.id];
+            const isSaved = !!state.savedReels[r.id];
+            const isPaused = !!state.pausedReels[r.id];
+            const likeCount = r.likes + (isLiked ? 1 : 0);
+
+            return `
+              <div class="reel-slide bg-gradient-to-b ${r.bgGradient} flex flex-col justify-between text-white ${isPaused ? 'reel-paused' : ''}" data-reel-slide="${r.id}">
+                <!-- Top Bar -->
+                <div class="p-4 pt-5 flex items-center justify-between z-10">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-bold">Kaam Reels</span>
+                    <span class="px-2 py-0.5 rounded-full bg-orange-500/80 text-[10px] font-bold">${r.badge}</span>
+                  </div>
+                  <span class="text-xs text-white/75 font-medium">${r.views} views • ${r.duration}</span>
+                </div>
+
+                <!-- Center Simulated Video Canvas -->
+                <div class="flex-1 flex flex-col items-center justify-center px-8 text-center cursor-pointer reel-tap-area" data-toggle-reel="${r.id}">
+                  <div class="w-28 h-28 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-6xl shadow-2xl animate-float mb-5">
+                    ${r.emoji}
+                  </div>
+                  <p class="text-xs uppercase tracking-widest ${r.accentColor} font-bold mb-1">${r.skill} • ${r.area}</p>
+                  <h3 class="text-lg font-extrabold leading-snug max-w-xs">${r.title}</h3>
+                  <p class="mt-3 text-xs text-white/60 flex items-center gap-1">
+                    <i data-lucide="${isPaused ? 'play' : 'pause'}" class="w-3.5 h-3.5"></i>
+                    ${isPaused ? 'Paused — Tap to Play' : 'Upar scroll karein agla reel dekhne ke liye ↑'}
+                  </p>
+                </div>
+
+                <!-- Right Side Actions -->
+                <div class="absolute right-3 bottom-24 flex flex-col items-center gap-4 z-20">
+                  <button data-like-reel="${r.id}" class="flex flex-col items-center gap-1">
+                    <div class="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/15">
+                      <i data-lucide="heart" class="w-5 h-5 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-white'}"></i>
+                    </div>
+                    <span class="text-[11px] font-semibold">${likeCount}</span>
+                  </button>
+                  <button data-save-reel="${r.id}" class="flex flex-col items-center gap-1">
+                    <div class="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/15">
+                      <i data-lucide="bookmark" class="w-5 h-5 ${isSaved ? 'fill-amber-400 text-amber-400' : 'text-white'}"></i>
+                    </div>
+                    <span class="text-[11px] font-semibold">${isSaved ? 'Saved' : 'Save'}</span>
+                  </button>
+                  <button data-share-reel="${r.id}" class="flex flex-col items-center gap-1">
+                    <div class="w-11 h-11 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/15">
+                      <i data-lucide="share-2" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <span class="text-[11px] font-semibold">Share</span>
+                  </button>
+                </div>
+
+                <!-- Bottom Info + Book CTA -->
+                <div class="p-4 pb-5 bg-gradient-to-t from-black/85 via-black/40 to-transparent z-10">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-10 h-10 rounded-full bg-orange-500 text-white font-bold flex items-center justify-center shrink-0 border-2 border-white/50">
+                        ${r.karigarName.charAt(0)}
+                      </div>
+                      <div class="min-w-0">
+                        <p class="font-bold text-sm truncate flex items-center gap-1">
+                          ${r.karigarName}
+                          <i data-lucide="badge-check" class="w-3.5 h-3.5 text-sky-400 shrink-0"></i>
+                        </p>
+                        <p class="text-xs text-white/75 truncate">${r.skill} • ${r.area}</p>
+                      </div>
+                    </div>
+                    <button data-book-from-reel="${r.karigarId}" class="shrink-0 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold shadow-lg">
+                      Book / Call
+                    </button>
+                  </div>
+                  <!-- Progress Bar -->
+                  <div class="w-full h-1 bg-white/20 rounded-full mt-3 overflow-hidden">
+                    <div class="h-full bg-orange-500 reel-progress-bar"></div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      document.querySelectorAll('[data-toggle-reel]').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = el.dataset.toggleReel;
+          state.pausedReels[id] = !state.pausedReels[id];
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-like-reel]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.likeReel;
+          state.likedReels[id] = !state.likedReels[id];
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-save-reel]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.saveReel;
+          state.savedReels[id] = !state.savedReels[id];
+          showToast(state.savedReels[id] ? 'Reel Save ho gayi!' : 'Saved se hata diya');
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-share-reel]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          showToast('Reel ka link copy ho gaya — WhatsApp par bhej sakte hain!');
+        });
+      });
+
+      document.querySelectorAll('[data-book-from-reel]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openBookModal(btn.dataset.bookFromReel);
+        });
+      });
+    }
+
+    // Render Post / Upload Tab
+    function renderPost(container) {
+      container.innerHTML = `
+        <div class="p-4 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <h2 class="text-base font-extrabold text-slate-900">Naya Kaam, Factory Staff ya Reel Daalein</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Verified ID ke saath reel daalein ya ghar/factory ke liye staff ki zaroorat post karein.</p>
+
+            <div class="grid grid-cols-2 gap-2 mt-4 bg-slate-100 p-1 rounded-xl">
+              <button id="tabReelForm" class="py-2 rounded-lg text-xs font-bold bg-white text-orange-600 shadow-xs">📹 Kaam ki Reel Daalein</button>
+              <button id="tabJobForm" class="py-2 rounded-lg text-xs font-semibold text-slate-600">🏭 Kaam / Factory Staff</button>
+            </div>
+
+            <div id="postFormBody" class="mt-4"></div>
+          </div>
+        </div>
+      `;
+
+      function showReelForm() {
+        document.getElementById('tabReelForm').className = 'py-2 rounded-lg text-xs font-bold bg-white text-orange-600 shadow-xs';
+        document.getElementById('tabJobForm').className = 'py-2 rounded-lg text-xs font-semibold text-slate-600';
+        document.getElementById('postFormBody').innerHTML = `
+          <form id="newReelForm" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Aapka Naam (ID ke hisaab se)</label>
+              <input id="rName" type="text" required value="Mehtab Alam" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kaam ki Category</label>
+                <select id="rSkill" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="False Ceiling">False Ceiling</option>
+                  <option value="Tiles/Patthar">Tiles/Patthar</option>
+                  <option value="Factory Staff">Factory Staff</option>
+                  <option value="Silai/Boutique">Silai/Boutique</option>
+                  <option value="Beauty/Mehndi">Beauty/Mehndi</option>
+                  <option value="Home Tiffin">Home Tiffin</option>
+                  <option value="Care/Tuition">Care/Tuition</option>
+                  <option value="Plumber">Plumber</option>
+                  <option value="Electrician">Electrician</option>
+                  <option value="Rajmistri">Rajmistri</option>
+                  <option value="Painter">Painter</option>
+                  <option value="Carpenter">Carpenter</option>
+                  <option value="Helper">Helper</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ilaka</label>
+                <select id="rArea" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="Kalyanpur">Kalyanpur</option>
+                  <option value="Armapur">Armapur</option>
+                  <option value="Kakadeo">Kakadeo</option>
+                  <option value="Swaroop Nagar">Swaroop Nagar</option>
+                  <option value="Gumti No. 5">Gumti No. 5</option>
+                  <option value="Dada Nagar (Industrial)">Dada Nagar (Industrial)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Video ka Title (Kya kaam dikhaya hai?)</label>
+              <input id="rTitle" type="text" required placeholder="Jaise: False ceiling ya tiles fitting ka demo" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <label class="flex items-center gap-2 p-3 rounded-xl bg-pink-50 border border-pink-200 text-xs text-pink-900 cursor-pointer">
+              <input id="rPrivacy" type="checkbox" checked class="rounded text-pink-600" />
+              <span><b>Number Chhupayein:</b> Bina booking ke mera phone number na dikhaye</span>
+            </label>
+            <div class="border-2 border-dashed border-orange-300 bg-orange-50/50 rounded-xl p-4 text-center">
+              <i data-lucide="video" class="w-6 h-6 text-orange-500 mx-auto mb-1"></i>
+              <p class="text-xs font-semibold text-slate-700">15–30 second ki asli kaam ki video chunein</p>
+              <p class="text-[11px] text-slate-500">(Fake video ya nakli ID par account block hoga)</p>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-orange-600 text-white font-bold text-sm hover:bg-orange-700 shadow-sm">
+              Reel Publish Karein 🚀
+            </button>
+          </form>
+        `;
+        lucide.createIcons();
+        document.getElementById('newReelForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('rName').value.trim();
+          const skill = document.getElementById('rSkill').value;
+          const area = document.getElementById('rArea').value;
+          const title = document.getElementById('rTitle').value.trim();
+          const emojis = {
+            'False Ceiling': '🏛️', 'Tiles/Patthar': '🪨', 'Factory Staff': '🏭',
+            'Silai/Boutique': '🪡', 'Beauty/Mehndi': '💅', 'Home Tiffin': '🍱', 'Care/Tuition': '📚',
+            Plumber: '🔧', Electrician: '⚡', Rajmistri: '🧱', Painter: '🎨', Carpenter: '🪚', Helper: '👷'
+          };
+          state.reels.unshift({
+            id: 'r-' + Date.now(),
+            karigarId: 'k1',
+            karigarName: name,
+            skill,
+            area,
+            title,
+            duration: '0:20',
+            likes: 1,
+            views: 'New',
+            bgGradient: 'from-slate-900 via-orange-950 to-amber-900',
+            accentColor: 'text-orange-400',
+            emoji: emojis[skill] || '🛠️',
+            badge: 'Abhi Daali Gayi'
+          });
+          showToast('Aapki Reel live ho gayi hai!');
+          state.activeTab = 'reels';
+          render();
+        });
+      }
+
+      function showJobForm() {
+        document.getElementById('tabJobForm').className = 'py-2 rounded-lg text-xs font-bold bg-white text-orange-600 shadow-xs';
+        document.getElementById('tabReelForm').className = 'py-2 rounded-lg text-xs font-semibold text-slate-600';
+        document.getElementById('postFormBody').innerHTML = `
+          <form id="newJobForm" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kaun sa karigar ya factory staff chahiye?</label>
+              <select id="jCat" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                <option value="Factory Staff">Factory Staff (Male/Female Workers)</option>
+                <option value="False Ceiling">False Ceiling</option>
+                <option value="Tiles/Patthar">Tiles/Patthar</option>
+                <option value="Silai/Boutique">Silai/Boutique</option>
+                <option value="Beauty/Mehndi">Beauty/Mehndi</option>
+                <option value="Home Tiffin">Home Tiffin</option>
+                <option value="Care/Tuition">Care/Tuition</option>
+                <option value="Plumber">Plumber</option>
+                <option value="Electrician">Electrician</option>
+                <option value="Rajmistri">Rajmistri</option>
+                <option value="Painter">Painter</option>
+                <option value="Carpenter">Carpenter</option>
+                <option value="Helper">Helper</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ilaka</label>
+                <select id="jArea" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="Dada Nagar (Industrial)">Dada Nagar (Industrial)</option>
+                  <option value="Kalyanpur">Kalyanpur</option>
+                  <option value="Armapur">Armapur</option>
+                  <option value="Kakadeo">Kakadeo</option>
+                  <option value="Swaroop Nagar">Swaroop Nagar</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Salary / Budget</label>
+                <input id="jBudget" type="text" required placeholder="Jaise: ₹12,000/mahina" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kaam kya hai aur kitne log chahiye?</label>
+              <input id="jTitle" type="text" required placeholder="Jaise: Factory packing ke liye 5 mahila/purush staff chahiye" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <label class="flex items-center gap-2 p-3 rounded-xl bg-pink-50 border border-pink-200 text-xs text-pink-900 cursor-pointer">
+              <input id="jWomenOnly" type="checkbox" class="rounded text-pink-600" />
+              <span>Sirf Mahila Karigar / Mahila Staff chahiye</span>
+            </label>
+            <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-orange-600 shadow-sm">
+              Kaam / Hiring Post Karein
+            </button>
+          </form>
+        `;
+        document.getElementById('newJobForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const cat = document.getElementById('jCat').value;
+          state.jobs.unshift({
+            id: 'j-' + Date.now(),
+            title: document.getElementById('jTitle').value.trim(),
+            category: cat,
+            area: document.getElementById('jArea').value,
+            budget: document.getElementById('jBudget').value.trim(),
+            postedBy: 'Mehtab Alam',
+            time: 'Abhi',
+            urgent: true,
+            womenOnly: document.getElementById('jWomenOnly').checked,
+            isFactoryBulk: cat === 'Factory Staff'
+          });
+          showToast('Aapka kaam / factory hiring post ho gaya!');
+          state.mode = 'karigar';
+          setMode('karigar');
+          state.activeTab = 'home';
+          render();
+        });
+      }
+
+      document.getElementById('tabReelForm').addEventListener('click', showReelForm);
+      document.getElementById('tabJobForm').addEventListener('click', showJobForm);
+      showReelForm();
+    }
+
+    // Render Profile Tab
+    function renderProfile(container) {
+      const savedCount = Object.values(state.savedReels).filter(Boolean).length;
+      const likedCount = Object.values(state.likedReels).filter(Boolean).length;
+
+      container.innerHTML = `
+        <div class="p-4 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3.5 shadow-xs">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shrink-0">
+              M
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h2 class="text-base font-extrabold text-slate-900 truncate">Mehtab Alam</h2>
+                <i data-lucide="badge-check" class="w-4 h-4 text-blue-500 shrink-0"></i>
+              </div>
+              <p class="text-xs text-slate-500">Kanpur, Uttar Pradesh • Plumber & Creator</p>
+              <div class="flex gap-3 mt-2 text-xs font-semibold text-slate-700">
+                <span>${state.bookings.length} Bookings</span>
+                <span>•</span>
+                <span>${likedCount} Liked Reels</span>
+                <span>•</span>
+                <span>${savedCount} Saved</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Wallet & Monthly Pass Card -->
+          <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
+            <div>
+              <p class="text-xs text-slate-300">HunarSetu Wallet & Pass</p>
+              <p class="text-lg font-extrabold">₹${state.walletBalance} <span class="text-xs font-medium text-emerald-400">${state.monthlyPassActive ? '• ₹99 Pass Active' : ''}</span></p>
+            </div>
+            <button id="profileWalletBtn" class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shrink-0">
+              Recharge / Pass
+            </button>
+          </div>
+
+          <!-- Anti-Fake ID Verification Card -->
+          <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-bold text-blue-950 flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-blue-600"></i> ID + Live Selfie Verified
+              </p>
+              <p class="text-xs text-blue-800 mt-0.5">Fake ID rokne ke liye Aadhaar aur Selfie lock active hai.</p>
+            </div>
+            <button id="openKycBtn" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold shrink-0">
+              Niyam Dekhein
+            </button>
+          </div>
+
+          <!-- Privacy Setting -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 shadow-xs">
+            <div>
+              <p class="text-sm font-bold text-slate-900">Number Privacy (Safe Call)</p>
+              <p class="text-xs text-slate-500">Bina booking ke aapka phone number public na dikhe</p>
+            </div>
+            <button id="togglePrivacyBtn" class="px-3 py-1.5 rounded-full text-xs font-bold ${state.privacyNumberHidden ? 'bg-pink-600 text-white' : 'bg-slate-200 text-slate-700'}">
+              ${state.privacyNumberHidden ? 'ON' : 'OFF'}
+            </button>
+          </div>
+
+          <!-- Bookings List -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
+            <h3 class="text-sm font-bold text-slate-900">Meri Bookings (${state.bookings.length})</h3>
+            ${state.bookings.map(b => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-sm font-bold text-slate-900">${b.karigarName}</p>
+                  <p class="text-xs text-slate-500">${b.skill} • ${b.area} • ${b.date}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">${b.status}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Trust & Safety Info -->
+          <div class="bg-orange-50 border border-orange-200 rounded-2xl p-4 text-xs text-orange-900 space-y-1">
+            <p class="font-bold flex items-center gap-1.5"><i data-lucide="shield-alert" class="w-4 h-4 text-orange-600"></i> Fake ID par Sakht Karwai</p>
+            <p class="text-orange-800/90">Har account OTP + Aadhaar + Live Selfie se check hota hai. Fake ID ya fraud ki 2 report par account permanently block ho jaata hai.</p>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('profileWalletBtn').addEventListener('click', openWalletModal);
+      document.getElementById('openKycBtn').addEventListener('click', openKycModal);
+      document.getElementById('togglePrivacyBtn').addEventListener('click', () => {
+        state.privacyNumberHidden = !state.privacyNumberHidden;
+        showToast(state.privacyNumberHidden ? 'Number Privacy ON ho gayi' : 'Number Privacy OFF ho gayi');
+        render();
+      });
+    }
+
+    function render() {
+      updateNavStyles();
+      const container = document.getElementById('mainContent');
+      if (state.activeTab === 'home') renderHome(container);
+      else if (state.activeTab === 'reels') renderReels(container);
+      else if (state.activeTab === 'post') renderPost(container);
+      else if (state.activeTab === 'profile') renderProfile(container);
+      lucide.createIcons();
+    }
+
+    
+    // Register Service Worker for Android App / PWA installability
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
