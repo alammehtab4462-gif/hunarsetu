@@ -128,12 +128,13 @@
   <script>
     // App State
     const defaultUser = {
-      name: 'Mehtab Alam',
-      phone: '+91 98390 00000',
+      name: '',
+      phone: '',
       role: 'Karigar',
       skill: 'Plumber',
       area: 'Kalyanpur',
-      rate: '₹300 visit',
+      rate: '',
+      isRegistered: false,
       kycStatus: 'pending', // 'pending', 'submitted', 'verified'
       idDocName: '',
       selfieName: ''
@@ -957,6 +958,7 @@
       document.getElementById('closeModalBtn').addEventListener('click', closeModal);
       document.getElementById('registerForm').addEventListener('submit', (e) => {
         e.preventDefault();
+        state.user.isRegistered = true;
         state.user.role = document.getElementById('regRole').value;
         state.user.name = document.getElementById('regName').value.trim();
         state.user.phone = document.getElementById('regPhone').value.trim();
@@ -1151,8 +1153,30 @@
       });
     }
 
-    // Owner Bank / UPI Setup Modal
+    // Owner Bank / UPI Setup Modal (PIN Protected: 2080)
     function openBankSetupModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-900">Owner Lock (PIN Daalein)</h3>
+          <button id="closeModalBtn" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <form id="pinForm" class="space-y-3">
+          <input id="pinInput" type="password" inputmode="numeric" required placeholder="Owner PIN daalein (Default: 2080)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">Unlock Karein</button>
+        </form>
+      `);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('pinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (document.getElementById('pinInput').value.trim() !== '2080') {
+          showToast('Galat Owner PIN!');
+          return;
+        }
+        openBankSetupForm();
+      });
+    }
+
+    function openBankSetupForm() {
       openModal(`
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-bold text-slate-900">Apna Bank / UPI ID Set Karein</h3>
@@ -1796,7 +1820,7 @@
           <form id="newReelForm" class="space-y-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Aapka Naam (ID ke hisaab se)</label>
-              <input id="rName" type="text" required value="${state.user.name}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              <input id="rName" type="text" required value="${state.user.isRegistered ? state.user.name : ''}" placeholder="Apna poora naam likhein" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -1975,7 +1999,7 @@
             category: cat,
             area: document.getElementById('jArea').value,
             budget: document.getElementById('jBudget').value.trim(),
-            postedBy: state.user.name,
+            postedBy: state.user.isRegistered ? state.user.name : 'HunarSetu User',
             time: 'Abhi',
             urgent: true,
             womenOnly: document.getElementById('jWomenOnly').checked,
@@ -2006,22 +2030,22 @@
         <div class="p-4 space-y-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 shadow-xs">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-13 h-13 w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shrink-0">
-                ${state.user.name.charAt(0)}
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shrink-0">
+                ${state.user.isRegistered && state.user.name ? state.user.name.charAt(0).toUpperCase() : '?'}
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <h2 class="text-base font-extrabold text-slate-900 truncate">${state.user.name}</h2>
+                  <h2 class="text-base font-extrabold text-slate-900 truncate">${state.user.isRegistered ? state.user.name : 'Naya User (ID Banayein)'}</h2>
                   ${isKycDone ? '<i data-lucide="badge-check" class="w-4 h-4 text-blue-500 shrink-0"></i>' : ''}
                 </div>
-                <p class="text-xs text-slate-500 truncate">${state.user.area} • ${state.user.role} (${state.user.skill})</p>
+                <p class="text-xs text-slate-500 truncate">${state.user.isRegistered ? `${state.user.area} • ${state.user.role} (${state.user.skill})` : 'Abhi aapne apni ID nahi banayi hai'}</p>
                 <div class="flex gap-2 mt-1 text-[11px] font-semibold text-slate-700">
                   <span>${state.bookings.length} Bookings</span> • <span>${likedCount} Likes</span> • <span>${savedCount} Saved</span>
                 </div>
               </div>
             </div>
-            <button id="openRegBtn" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0">
-              Nayi ID / Edit
+            <button id="openRegBtn" class="px-3 py-1.5 rounded-xl ${state.user.isRegistered ? 'bg-slate-900' : 'bg-orange-600'} text-white text-xs font-bold shrink-0">
+              ${state.user.isRegistered ? 'ID Edit' : 'Nayi ID Banayein'}
             </button>
           </div>
 
@@ -2036,18 +2060,7 @@
             </button>
           </div>
 
-          <!-- Owner Bank / UPI Setup -->
-          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-sm font-bold text-emerald-950 flex items-center gap-1.5">
-                <i data-lucide="landmark" class="w-4 h-4 text-emerald-600 shrink-0"></i> Bank / UPI Setup
-              </p>
-              <p class="text-xs text-emerald-800 truncate">UPI: <b>${state.merchantUpi}</b></p>
-            </div>
-            <button id="openBankBtn" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shrink-0">
-              UPI Badlein
-            </button>
-          </div>
+
 
           <!-- Anti-Fake ID Verification Card -->
           <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-center justify-between gap-3">
@@ -2085,6 +2098,13 @@
                 <span class="font-extrabold text-emerald-700">${p.amount} (${p.status})</span>
               </div>
             `).join('')}
+          </div>
+
+          <!-- Owner Admin Access (Hidden from normal flow) -->
+          <div class="text-center pt-1">
+            <button id="openBankBtn" class="text-[11px] text-slate-400 hover:text-slate-600 underline">
+              App Owner: Bank / UPI Setup
+            </button>
           </div>
 
           <!-- Bookings List -->
